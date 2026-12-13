@@ -30,6 +30,18 @@ def log_action(user, action, obj, changes=None, view_name=None, target_repr=None
     )
 
 
+def log_denied(user, action, obj, view_name=None, reason=''):
+    """Record a permission-denial: an authenticated user tried `action` on `obj`
+    and was blocked by a permission/ownership check. Only call this for
+    authenticated-but-forbidden attempts - don't call it for plain
+    @login_required redirects, that would just log every anonymous visit."""
+    log_action(
+        user, 'denied', obj,
+        changes={'attempted_action': action, 'reason': reason} if reason else {'attempted_action': action},
+        view_name=view_name,
+    )
+
+
 def diff_fields(instance, fields, before):
     """Build a {field: [old, new]} dict for the given field names, comparing `before`
     (a dict of old values captured prior to mutating `instance`) against the instance's

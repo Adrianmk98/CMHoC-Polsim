@@ -16,24 +16,25 @@
 
 <!-- Election Header -->
 <div class="card mb-4">
-    <div class="card-header {% if election.is_federal %}bg-danger{% else %}bg-secondary{% endif %} text-white">
+    <div class="card-header {% if election.is_federal %}bg-danger{% else %}bg-secondary{% endif %} text-white d-flex justify-content-between align-items-center">
         <h2 class="mb-0">
             {{ election.name }}
             {% if not election.is_completed %}
                 <span class="badge bg-warning text-dark">In Progress</span>
             {% endif %}
         </h2>
+        <a href="{% url 'elections:election_map' election.id %}" class="btn btn-light btn-sm">🗺️ View Map</a>
     </div>
     <div class="card-body">
         <div class="row">
-            <div class="col-md-6">
+            <div class="col-12 col-md-6">
                 <p><strong>Date:</strong> {{ election.election_date|date:"F d, Y" }}</p>
                 <p><strong>Type:</strong> {{ election.get_election_type_display }}</p>
                 {% if election.is_by_election and election.riding %}
                     <p><strong>Riding:</strong> <a href="{% url 'riding_detail' election.riding.id %}">{{ election.riding.name }}</a></p>
                 {% endif %}
             </div>
-            <div class="col-md-6">
+            <div class="col-12 col-md-6">
                 <p><strong>Total Seats:</strong> {{ completed_ridings }} / {{ total_ridings }}</p>
                 {% if total_votes > 0 %}
                     <p><strong>Total Votes Cast:</strong> {{ total_votes }}</p>
@@ -103,22 +104,22 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Riding</th>
-                        <th>Winner</th>
-                        <th>Party</th>
-                        <th>Votes</th>
-                        <th>Turnout</th>
-                        <th></th>
+                        <th scope="col">Riding</th>
+                        <th scope="col">Winner</th>
+                        <th scope="col">Party</th>
+                        <th scope="col">Votes</th>
+                        <th scope="col">Turnout</th>
+                        <th scope="col"></th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for result in results %}
                     <tr>
-                        <td>
+                        <th scope="row">
                             <a href="{% url 'riding_detail' result.riding.id %}">
                                 {{ result.riding.name }}
                             </a>
-                        </td>
+                        </th>
                         <td>
                             {% if result.winner %}
                                 <a href="{% url 'user_profile' result.winner.user.id %}">

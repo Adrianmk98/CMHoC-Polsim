@@ -10,6 +10,11 @@ elections, bills/voting, moderation, press, scoring, an internal Twitter-style a
 - **NPCs**: `google-genai`, backed by Ollama (dev) or Vertex AI/Gemini (prod)
 - **Server**: gunicorn behind a Cloudflare Tunnel, run via Docker Compose
 
+## Docs
+
+- [Architecture overview](docs/ARCHITECTURE.md)
+- [Data model / table relationships](docs/MODELS.md)
+
 ## Prerequisites
 
 - Python 3.11+

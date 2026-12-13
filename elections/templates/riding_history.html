@@ -16,7 +16,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card mb-3">
             <div class="card-header bg-primary text-white">
                 <h3 class="mb-0">📜 Election History</h3>
@@ -38,7 +38,7 @@
                 <div class="card mb-3 {% if result.election.is_by_election %}border-secondary{% endif %}">
                     <div class="card-body">
                         <div class="row">
-                            <div class="col-md-8">
+                            <div class="col-12 col-md-8">
                                 <h5>
                                     <a href="{% url 'elections:election_detail' result.election.id %}">
                                         {{ result.election.name }}
@@ -75,7 +75,7 @@
                                     {% endif %}
                                 </p>
                             </div>
-                            <div class="col-md-4 text-end">
+                            <div class="col-12 col-md-4 text-end">
                                 <a href="{% url 'elections:riding_result_detail' result.id %}" class="btn btn-outline-primary">
                                     View Details
                                 </a>
@@ -94,7 +94,7 @@
     </div>
 
     <!-- Sidebar with Statistics -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Riding Info</h6>

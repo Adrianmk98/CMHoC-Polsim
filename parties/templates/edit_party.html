@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h3>Edit {{ party.name }}</h3>
@@ -14,7 +14,7 @@
                     {% csrf_token %}
 
                     <div class="mb-3">
-                        <label class="form-label">Party Name *</label>
+                        <label class="form-label" for="{{ form.name.id_for_label }}">Party Name *</label>
                         {{ form.name }}
                         {% if form.name.errors %}
                             <div class="text-danger">{{ form.name.errors }}</div>
@@ -22,7 +22,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Abbreviation *</label>
+                        <label class="form-label" for="{{ form.abbreviation.id_for_label }}">Abbreviation *</label>
                         {{ form.abbreviation }}
                         {% if form.abbreviation.errors %}
                             <div class="text-danger">{{ form.abbreviation.errors }}</div>
@@ -30,7 +30,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Party Color *</label>
+                        <label class="form-label" for="{{ form.color.id_for_label }}">Party Color *</label>
                         {{ form.color }}
                         {% if form.color.errors %}
                             <div class="text-danger">{{ form.color.errors }}</div>
@@ -38,7 +38,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Ideology *</label>
+                        <label class="form-label" for="{{ form.ideology.id_for_label }}">Ideology *</label>
                         {{ form.ideology }}
                         {% if form.ideology.errors %}
                             <div class="text-danger">{{ form.ideology.errors }}</div>
@@ -46,7 +46,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Platform *</label>
+                        <label class="form-label" for="{{ form.platform.id_for_label }}">Platform *</label>
                         {{ form.platform }}
                         {% if form.platform.errors %}
                             <div class="text-danger">{{ form.platform.errors }}</div>
@@ -54,7 +54,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Party Constitution PDF</label>
+                        <label class="form-label" for="{{ form.constitution_pdf.id_for_label }}">Party Constitution PDF</label>
                         {% if party.constitution_pdf %}
                             <div class="mb-2"><a href="{{ party.constitution_pdf.url }}" target="_blank">Current Constitution PDF</a></div>
                         {% endif %}

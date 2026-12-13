@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ election.name }} - Map{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<style>
+    #electoral-map { height: 70vh; min-height: 420px; border-radius: 0.375rem; }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'elections:election_list' %}">Elections</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'elections:election_detail' election.id %}">{{ election.name }}</a></li>
+                <li class="breadcrumb-item active">Map</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-danger text-white d-flex justify-content-between align-items-center">
+        <h3 class="mb-0">🗺️ {{ election.name }}</h3>
+        <span class="badge bg-light text-dark">{{ mapped_ridings }} / {{ total_ridings }} ridings mapped</span>
+    </div>
+    <div class="card-body">
+        {% if mapped_ridings == 0 %}
+        <div class="alert alert-info mb-3">
+            No riding boundaries have been drawn yet. A moderator can draw them from the
+            <a href="{% url 'moderator:map_dashboard' %}">boundary tool</a>.
+        </div>
+        {% elif mapped_ridings < total_ridings %}
+        <div class="alert alert-warning mb-3">
+            {{ unmapped_ridings }} riding{{ unmapped_ridings|pluralize }} don't have a boundary yet and are left blank on the map below.
+        </div>
+        {% endif %}
+        <div id="electoral-map"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+    const map = L.map('electoral-map').setView([56.1304, -106.3468], 4);
+    // Esri's public basemap tiles: free, no API key/account, no usage policy
+    // restriction for embedding in an app (CARTO's basemaps.cartocdn.com now
+    // requires an account/key; tile.openstreetmap.org is for low-volume
+    // testing only per OSM's own tile usage policy).
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+        maxZoom: 16,
+    }).addTo(map);
+
+    fetch('{% url "elections:election_map_data" election.id %}')
+        .then(response => response.json())
+        .then(data => {
+            const layer = L.geoJSON(data, {
+                style: feature => ({
+                    color: '#333',
+                    weight: 1,
+                    fillColor: feature.properties.party_color,
+                    fillOpacity: 0.65,
+                }),
+                onEachFeature: (feature, layer) => {
+                    const p = feature.properties;
+                    layer.bindPopup(
+                        `<strong>${p.riding_name}</strong><br>` +
+                        `${p.party_name}${p.winner ? ' - ' + p.winner : ''}<br>` +
+                        `${p.votes.toLocaleString()} votes`
+                    );
+                },
+            }).addTo(map);
+            if (layer.getBounds().isValid()) {
+                map.fitBounds(layer.getBounds());
+            }
+        })
+        .catch(error => console.error('Error loading map data:', error));
+</script>
+{% endblock %}

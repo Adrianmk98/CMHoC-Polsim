@@ -4,10 +4,10 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-md-8">
+    <div class="col-12 col-md-8">
         <h2>Legislative Bills</h2>
     </div>
-    <div class="col-md-4 text-end">
+    <div class="col-12 col-md-4 text-end">
         {% if user.is_authenticated %}
             <a href="{% url 'voting:create_bill' %}" class="btn btn-danger">Submit New Bill</a>
         {% endif %}
@@ -18,9 +18,9 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" class="row g-3">
-            <div class="col-md-4">
-                <label class="form-label">Status</label>
-                <select name="status" class="form-select" onchange="this.form.submit()">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="bill_status_filter">Status</label>
+                <select name="status" id="bill_status_filter" class="form-select" onchange="this.form.submit()">
                     <option value="">All Statuses</option>
                     {% for value, label in status_choices %}
                     <option value="{{ value }}" {% if status_filter == value %}selected{% endif %}>
@@ -29,9 +29,9 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-4">
-                <label class="form-label">Chamber</label>
-                <select name="chamber" class="form-select" onchange="this.form.submit()">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="bill_chamber_filter">Chamber</label>
+                <select name="chamber" id="bill_chamber_filter" class="form-select" onchange="this.form.submit()">
                     <option value="">All Chambers</option>
                     {% for value, label in chamber_choices %}
                     <option value="{{ value }}" {% if chamber_filter == value %}selected{% endif %}>
@@ -40,7 +40,7 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-4 d-flex align-items-end">
+            <div class="col-12 col-md-4 d-flex align-items-end">
                 <a href="{% url 'voting:bill_list' %}" class="btn btn-secondary">Clear Filters</a>
             </div>
         </form>

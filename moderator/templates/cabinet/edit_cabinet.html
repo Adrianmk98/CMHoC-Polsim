@@ -23,13 +23,13 @@
         <form method="post">
             {% csrf_token %}
             <div class="mb-3">
-                <label class="form-label">Cabinet Name <span class="text-danger">*</span></label>
-                <input type="text" name="name" class="form-control" value="{{ cabinet.name }}" required>
+                <label class="form-label" for="name">Cabinet Name <span class="text-danger">*</span></label>
+                <input type="text" id="name" name="name" class="form-control" value="{{ cabinet.name }}" required>
             </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Prime Minister</label>
-                    <select name="prime_minister" class="form-select">
+                    <label class="form-label" for="prime_minister">Prime Minister</label>
+                    <select name="prime_minister" id="prime_minister" class="form-select">
                         <option value="">-- None --</option>
                         {% for profile in all_profiles %}
                         <option value="{{ profile.id }}" {% if cabinet.prime_minister and cabinet.prime_minister == profile.user %}selected{% endif %}>
@@ -39,8 +39,8 @@
                     </select>
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Government Party</label>
-                    <select name="government_party" class="form-select">
+                    <label class="form-label" for="government_party">Government Party</label>
+                    <select name="government_party" id="government_party" class="form-select">
                         <option value="">-- None --</option>
                         {% for party in parties %}
                         <option value="{{ party.id }}" {% if cabinet.government_party and cabinet.government_party.id == party.id %}selected{% endif %}>
@@ -52,12 +52,12 @@
             </div>
             <div class="row">
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Start Date <span class="text-danger">*</span></label>
-                    <input type="date" name="start_date" class="form-control" value="{{ cabinet.start_date|date:'Y-m-d' }}" required>
+                    <label class="form-label" for="start_date">Start Date <span class="text-danger">*</span></label>
+                    <input type="date" id="start_date" name="start_date" class="form-control" value="{{ cabinet.start_date|date:'Y-m-d' }}" required>
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">End Date</label>
-                    <input type="date" name="end_date" class="form-control" value="{{ cabinet.end_date|date:'Y-m-d' }}">
+                    <label class="form-label" for="end_date">End Date</label>
+                    <input type="date" id="end_date" name="end_date" class="form-control" value="{{ cabinet.end_date|date:'Y-m-d' }}">
                     <small class="text-muted">Leave blank for active cabinet</small>
                 </div>
                 <div class="col-md-4 mb-3 d-flex align-items-end">
@@ -68,8 +68,8 @@
                 </div>
             </div>
             <div class="mb-3">
-                <label class="form-label">Description</label>
-                <textarea name="description" class="form-control" rows="3">{{ cabinet.description }}</textarea>
+                <label class="form-label" for="description">Description</label>
+                <textarea id="description" name="description" class="form-control" rows="3">{{ cabinet.description }}</textarea>
             </div>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-warning">Save Changes</button>

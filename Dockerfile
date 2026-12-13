@@ -25,7 +25,7 @@ RUN pip install --upgrade pip && \
 COPY . .
 
 # Create directories
-RUN mkdir -p /app/staticfiles /app/media
+RUN mkdir -p /app/staticfiles /app/media /app/huey_data
 
 # Collect static files (run on build)
 RUN python manage.py collectstatic --noinput || true

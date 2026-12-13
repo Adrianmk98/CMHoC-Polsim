@@ -21,15 +21,16 @@
     </div>
     <div class="card-body">
         <form method="get" class="row g-2 mb-3">
-            <div class="col-md-4">
-                <select name="position_type" class="form-select" onchange="this.form.submit()">
+            <div class="col-12 col-md-4">
+                <label for="position_type_filter" class="visually-hidden">Filter by position type</label>
+                <select name="position_type" id="position_type_filter" class="form-select" onchange="this.form.submit()">
                     <option value="">-- All position types --</option>
                     {% for value, label in position_types %}
                     <option value="{{ value }}" {% if value == selected_type %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-4">
+            <div class="col-12 col-md-4">
                 <div class="form-check mt-2">
                     <input type="checkbox" name="show_past" value="1" class="form-check-input" id="showPast" {% if show_past %}checked{% endif %} onchange="this.form.submit()">
                     <label class="form-check-label" for="showPast">Include ended positions</label>
@@ -37,22 +38,23 @@
             </div>
         </form>
 
+        <div class="table-responsive">
         <table class="table table-sm table-hover">
             <thead>
                 <tr>
-                    <th>User</th>
-                    <th>Position</th>
-                    <th>Type</th>
-                    <th>Riding</th>
-                    <th>Start</th>
-                    <th>End</th>
-                    <th></th>
+                    <th scope="col">User</th>
+                    <th scope="col">Position</th>
+                    <th scope="col">Type</th>
+                    <th scope="col">Riding</th>
+                    <th scope="col">Start</th>
+                    <th scope="col">End</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
                 {% for position in positions %}
                 <tr>
-                    <td>{{ position.user_profile.user.username }}</td>
+                    <th scope="row">{{ position.user_profile.user.username }}</th>
                     <td>{{ position.position_title }}</td>
                     <td>{{ position.get_position_type_display }}</td>
                     <td>{{ position.get_riding_display|default:"-" }}</td>
@@ -70,6 +72,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
     </div>
 </div>
 

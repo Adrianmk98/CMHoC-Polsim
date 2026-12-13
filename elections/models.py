@@ -1,3 +1,4 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.db import models
@@ -319,6 +320,226 @@ class CandidateResult(models.Model):
         return None
 
 
+class RidingCandidacy(models.Model):
+    """A user's declared candidacy for one riding in one election (by-law s.9-10).
+    Self-declared by the candidate, then approved by their party's leadership
+    (if partisan) or a moderator (if independent) - mirrors parties.JoinRequest."""
+
+    STATUS_CHOICES = [
+        ('PENDING', 'Pending'),
+        ('APPROVED', 'Approved'),
+        ('REJECTED', 'Rejected'),
+        ('WITHDRAWN', 'Withdrawn'),
+    ]
+
+    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name='riding_candidacies')
+    riding = models.ForeignKey(Riding, on_delete=models.CASCADE, related_name='candidacies')
+    candidate = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='riding_candidacies')
+    party = models.ForeignKey(
+        'parties.Party', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='riding_candidacies', help_text='Blank means running as an independent.'
+    )
+
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='PENDING')
+    statement = models.TextField(blank=True, help_text='Why are you running? (optional)')
+
+    declared_at = models.DateTimeField(auto_now_add=True)
+    reviewed_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='reviewed_riding_candidacies')
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+
+    # Set when a RidingNominationContest produced this person as the party's chosen
+    # nominee. Per s.46.5 the party isn't bound to run them, so this never auto-approves.
+    nomination_contest = models.ForeignKey(
+        'RidingNominationContest', on_delete=models.SET_NULL, null=True, blank=True,
+        related_name='resulting_candidacies'
+    )
+
+    class Meta:
+        unique_together = ['election', 'riding', 'candidate']
+        ordering = ['-declared_at']
+
+    def __str__(self):
+        party_name = self.party.abbreviation if self.party else 'Independent'
+        return f"{self.candidate.user.username} ({party_name}) - {self.riding.name} - {self.election.name}"
+
+    @property
+    def political_party(self):
+        """The fixed real-world PoliticalParty this candidacy's party represents,
+        for feeding CandidateResult.party at results time."""
+        return self.party.political_party if self.party else None
+
+    def approve(self, reviewer):
+        self.status = 'APPROVED'
+        self.reviewed_by = reviewer
+        self.reviewed_at = timezone.now()
+        self.save()
+
+    def reject(self, reviewer):
+        self.status = 'REJECTED'
+        self.reviewed_by = reviewer
+        self.reviewed_at = timezone.now()
+        self.save()
+
+    def withdraw(self):
+        self.status = 'WITHDRAWN'
+        self.save()
+
+    def can_user_review(self, user):
+        """Party leadership reviews their own candidacies; moderators/staff
+        review independents (and can step in for any candidacy)."""
+        from moderator.permissions import can_manage_elections
+        if not user.is_authenticated:
+            return False
+        if user.is_staff or can_manage_elections(user):
+            return True
+        if self.party:
+            return self.party.can_user_manage(user)
+        return False
+
+    # ---- s.9/s.10 compliance flags: record-only, never block save()/approve() ----
+    def is_late(self):
+        """Declared after the election's nomination_deadline (s.9)."""
+        if not self.election.nomination_deadline:
+            return False
+        return self.declared_at.date() > self.election.nomination_deadline
+
+    def is_candidate_banned(self):
+        """Proxy for s.10's 'currently banned members cannot stand' - there's no
+        dedicated Ban model today, so a deactivated account is the closest signal."""
+        return not self.candidate.user.is_active
+
+    def flags(self):
+        """Human-readable compliance flags for moderator review."""
+        flags = []
+        if self.is_late():
+            flags.append('Declared after nomination deadline')
+        if self.is_candidate_banned():
+            flags.append('Candidate account is inactive/banned')
+        return flags
+
+
+class RidingNominationContest(models.Model):
+    """A party's internal contest to choose who it nominates for a riding in an
+    election (by-law s.46). Mirrors parties.LeadershipElection, scoped to a
+    riding+election instead of the whole party. Not binding on the party (s.46.5)."""
+
+    party = models.ForeignKey('parties.Party', on_delete=models.CASCADE, related_name='riding_nomination_contests')
+    election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name='nomination_contests')
+    riding = models.ForeignKey(Riding, on_delete=models.CASCADE, related_name='nomination_contests')
+
+    called_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='called_nomination_contests')
+    called_at = models.DateTimeField(auto_now_add=True)
+
+    # s.46.4 default: first Monday at least 7 days after being called. Nullable so a
+    # moderator can set/override these directly, e.g. to yield to a fixed election date.
+    opens_at = models.DateTimeField(null=True, blank=True)
+    closes_at = models.DateTimeField(null=True, blank=True)
+
+    is_active = models.BooleanField(default=True)
+    is_completed = models.BooleanField(default=False)
+    winner = models.ForeignKey(UserProfile, on_delete=models.SET_NULL, null=True, blank=True, related_name='won_nomination_contests')
+
+    class Meta:
+        ordering = ['-called_at']
+
+    def __str__(self):
+        return f"{self.party.abbreviation} nomination - {self.riding.name} ({self.election.name})"
+
+    def compute_default_window(self):
+        """s.46.4: the first Monday that is at least 7 days after being called."""
+        base = (self.called_at or timezone.now()).date() + timedelta(days=7)
+        base += timedelta(days=(7 - base.weekday()) % 7)  # Monday == weekday 0
+        return base
+
+    def is_open(self):
+        now = timezone.now()
+        if not self.is_active or not self.opens_at or not self.closes_at:
+            return False
+        return self.opens_at <= now <= self.closes_at
+
+    def can_vote(self, user):
+        """Only the contesting party's own members may vote (s.46.1(2))."""
+        if not self.is_open():
+            return False
+        from parties.models import PartyMembership
+        if not PartyMembership.objects.filter(user=user, party=self.party, is_active=True).exists():
+            return False
+        return not RidingNominationVote.objects.filter(contest=self, voter=user).exists()
+
+    def get_candidates(self):
+        return self.candidates.all().select_related('user_profile__user')
+
+    def flags(self):
+        """Record-only compliance flags for moderator review."""
+        flags = []
+        if self.election.nomination_deadline and self.closes_at and self.closes_at.date() > self.election.nomination_deadline:
+            flags.append('Contest window extends past the election nomination deadline')
+        return flags
+
+    def calculate_results(self):
+        """Pick the candidate with the most votes. Sets self.winner and links the
+        resulting RidingCandidacy, but leaves it PENDING - the party isn't bound to
+        actually run its contest's winner (s.46.5)."""
+        candidates = self.candidates.annotate(vote_count=models.Count('votes')).order_by('-vote_count')
+        if not candidates.exists():
+            return
+
+        top = candidates.first()
+        self.winner = top.user_profile
+        self.is_completed = True
+        self.is_active = False
+        self.save()
+
+        RidingCandidacy.objects.update_or_create(
+            election=self.election, riding=self.riding, candidate=top.user_profile,
+            defaults={'party': self.party, 'nomination_contest': self},
+        )
+
+
+class RidingNominationCandidate(models.Model):
+    """Self-nomination within a RidingNominationContest."""
+    contest = models.ForeignKey(RidingNominationContest, on_delete=models.CASCADE, related_name='candidates')
+    user_profile = models.ForeignKey(UserProfile, on_delete=models.CASCADE, related_name='riding_nomination_candidacies')
+    platform = models.TextField(blank=True)
+    nominated_at = models.DateTimeField(auto_now_add=True)
+    withdrawn = models.BooleanField(default=False)
+
+    class Meta:
+        unique_together = ['contest', 'user_profile']
+        ordering = ['-nominated_at']
+
+    def __str__(self):
+        return f"{self.user_profile.user.username} for {self.contest.party.abbreviation} - {self.contest.riding.name}"
+
+    def get_vote_count(self):
+        return self.votes.count()
+
+    def flags(self):
+        """s.46.1(2): only the contesting party's own members may stand."""
+        from parties.models import PartyMembership
+        flags = []
+        if not PartyMembership.objects.filter(user=self.user_profile.user, party=self.contest.party, is_active=True).exists():
+            flags.append('Not a current member of the party running this contest')
+        if not self.user_profile.user.is_active:
+            flags.append('Candidate account is inactive/banned')
+        return flags
+
+
+class RidingNominationVote(models.Model):
+    """Individual vote in a RidingNominationContest."""
+    contest = models.ForeignKey(RidingNominationContest, on_delete=models.CASCADE, related_name='votes')
+    candidate = models.ForeignKey(RidingNominationCandidate, on_delete=models.CASCADE, related_name='votes')
+    voter = models.ForeignKey(User, on_delete=models.CASCADE, related_name='riding_nomination_votes')
+    voted_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        unique_together = ['contest', 'voter']
+        ordering = ['-voted_at']
+
+    def __str__(self):
+        return f"{self.voter.username} voted in {self.contest}"
+
+
 class PartyModifier(models.Model):
     """Per-party, per-election inputs to the national polling calculation.
 
@@ -420,3 +641,42 @@ class RegionalListSeat(models.Model):
 
     def __str__(self):
         return f"{self.party.get_name_display()} - {self.seats_won} list seat(s) in {self.get_region_display()}"
+
+
+class RidingBoundaryManager(models.Manager):
+    def as_of(self, riding, election):
+        """The boundary in effect for `riding` at the time of `election`: the
+        latest RidingBoundary for that riding whose effective_election happened
+        on or before `election`'s date. Returns None if the riding has never had
+        a boundary drawn by that point (e.g. it didn't exist yet, or no mod has
+        drawn it)."""
+        return (
+            self.filter(riding=riding, effective_election__election_date__lte=election.election_date)
+            .order_by('-effective_election__election_date')
+            .first()
+        )
+
+
+class RidingBoundary(models.Model):
+    """A riding's shape as of a given election. The boundary carries forward
+    unchanged to every later election until a newer RidingBoundary for the same
+    riding is drawn - so redistricting only requires adding a row for the
+    ridings that actually changed, not every riding, every election.
+
+    Boundaries are hand-drawn by moderators (Google Maps Drawing Library), not
+    imported from a shapefile, so `boundary` stores whatever polygon path they
+    drew, as GeoJSON - portable if the map provider ever changes."""
+    riding = models.ForeignKey(Riding, on_delete=models.CASCADE, related_name='boundaries')
+    effective_election = models.ForeignKey(Election, on_delete=models.CASCADE, related_name='new_boundaries')
+    boundary = models.JSONField(help_text="GeoJSON Polygon/MultiPolygon")
+    drawn_by = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, blank=True, related_name='drawn_riding_boundaries')
+    drawn_at = models.DateTimeField(auto_now_add=True)
+    notes = models.TextField(blank=True)
+
+    objects = RidingBoundaryManager()
+
+    class Meta:
+        ordering = ['riding__name', '-effective_election__election_date']
+
+    def __str__(self):
+        return f"{self.riding.name} boundary as of {self.effective_election.name}"

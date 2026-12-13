@@ -1,0 +1,149 @@
+{% extends 'mod_base.html' %}
+
+{% block title %}Draw Boundary - {{ riding.name }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+<style>
+    #draw-map { height: 65vh; min-height: 400px; border-radius: 0.375rem; }
+</style>
+{% endblock %}
+
+{% block mod_content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'moderator:dashboard' %}">Moderator</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'moderator:map_dashboard' %}">Riding Boundaries</a></li>
+                <li class="breadcrumb-item active">{{ riding.name }}</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-danger text-white">
+        <h3 class="mb-0">🗺️ {{ riding.name }} - as of {{ election.name }}</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">
+            Use the polygon tool (top-left of the map) to draw the riding's shape. You can edit or
+            delete it with the tools below the polygon tool before saving. Saving creates a new
+            boundary version effective from this election onward (earlier elections keep whatever
+            boundary they already had). Other ridings already drawn for this election are shown in
+            gray for reference, so you can see where they border this one.
+        </p>
+        <div id="draw-map" class="mb-3"></div>
+
+        <form method="post" id="boundary-form">
+            {% csrf_token %}
+            <input type="hidden" name="boundary" id="boundary-input">
+            <button type="submit" class="btn btn-success" id="save-btn" disabled>Save Boundary</button>
+            <a href="{% url 'moderator:map_dashboard' %}?election={{ election.id }}" class="btn btn-secondary">Cancel</a>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+<script>
+    const existingBoundary = {{ existing_boundary_json|safe }};
+
+    const map = L.map('draw-map').setView([56.1304, -106.3468], 4);
+    // Esri's public basemap tiles: free, no API key/account, no usage policy
+    // restriction for embedding in an app (CARTO's basemaps.cartocdn.com now
+    // requires an account/key; tile.openstreetmap.org is for low-volume
+    // testing only per OSM's own tile usage policy).
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+        maxZoom: 16,
+    }).addTo(map);
+
+    // Reference layer: every OTHER riding's boundary already drawn for this
+    // election (any province), shown gray and non-interactive so you can see
+    // where neighbors border this riding without risking editing them.
+    const contextLayer = L.geoJSON(null, {
+        style: { color: '#6c757d', weight: 1, fillOpacity: 0.08, interactive: false },
+    }).addTo(map);
+
+    fetch('{% url "elections:election_map_data" election.id %}')
+        .then(response => response.json())
+        .then(data => {
+            const otherRidings = {
+                type: 'FeatureCollection',
+                features: data.features.filter(f => f.properties.riding_id !== {{ riding.id }}),
+            };
+            contextLayer.addData(otherRidings);
+            contextLayer.eachLayer(layer => {
+                if (layer.feature) {
+                    layer.bindTooltip(layer.feature.properties.riding_name);
+                }
+            });
+            if (!existingBoundary && contextLayer.getBounds().isValid()) {
+                map.fitBounds(contextLayer.getBounds(), { padding: [20, 20] });
+            }
+        })
+        .catch(error => console.error('Error loading context ridings:', error));
+
+    const drawnItems = new L.FeatureGroup();
+    map.addLayer(drawnItems);
+
+    if (existingBoundary) {
+        L.geoJSON(existingBoundary).eachLayer(layer => drawnItems.addLayer(layer));
+        if (drawnItems.getBounds().isValid()) {
+            map.fitBounds(drawnItems.getBounds());
+        }
+    }
+
+    const drawControl = new L.Control.Draw({
+        draw: {
+            polygon: { allowIntersection: false, showArea: true },
+            polyline: false,
+            rectangle: false,
+            circle: false,
+            marker: false,
+            circlemarker: false,
+        },
+        edit: { featureGroup: drawnItems },
+    });
+    map.addControl(drawControl);
+
+    const saveBtn = document.getElementById('save-btn');
+
+    function updateSaveState() {
+        saveBtn.disabled = drawnItems.getLayers().length === 0;
+    }
+    updateSaveState();
+
+    map.on(L.Draw.Event.CREATED, e => {
+        drawnItems.addLayer(e.layer);
+        updateSaveState();
+    });
+    map.on(L.Draw.Event.EDITED, updateSaveState);
+    map.on(L.Draw.Event.DELETED, updateSaveState);
+
+    function buildGeometry() {
+        const gj = drawnItems.toGeoJSON();
+        if (gj.features.length === 0) return null;
+        if (gj.features.length === 1) return gj.features[0].geometry;
+        return {
+            type: 'MultiPolygon',
+            coordinates: gj.features.map(f => f.geometry.coordinates),
+        };
+    }
+
+    document.getElementById('boundary-form').addEventListener('submit', function (e) {
+        const geometry = buildGeometry();
+        if (!geometry) {
+            e.preventDefault();
+            alert('Draw at least one polygon before saving.');
+            return;
+        }
+        document.getElementById('boundary-input').value = JSON.stringify(geometry);
+    });
+</script>
+{% endblock %}

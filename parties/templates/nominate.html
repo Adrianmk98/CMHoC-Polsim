@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h4>Nominate Yourself for Party Leadership</h4>
@@ -18,7 +18,7 @@
                     {% csrf_token %}
                     
                     <div class="mb-3">
-                        <label class="form-label">Campaign Platform *</label>
+                        <label class="form-label" for="{{ form.platform.id_for_label }}">Campaign Platform *</label>
                         {{ form.platform }}
                         <small class="form-text text-muted">
                             Explain your vision for the party. What changes would you make? Why should members vote for you?

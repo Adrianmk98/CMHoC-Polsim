@@ -4,7 +4,7 @@
 
 {% block mod_content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'moderator:dashboard' %}">Moderator</a></li>
@@ -25,7 +25,7 @@
 
                 <h6>Current Status:</h6>
                 <div class="row mb-3">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <div class="card text-center">
                             <div class="card-body">
                                 <h2>{{ results_with_winners }}</h2>
@@ -33,7 +33,7 @@
                             </div>
                         </div>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <div class="card text-center">
                             <div class="card-body">
                                 <h2>{{ results_count }}</h2>

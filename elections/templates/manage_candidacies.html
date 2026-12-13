@@ -1,0 +1,78 @@
+{% extends 'base.html' %}
+
+{% block title %}Manage Candidacies - {{ riding.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'elections:election_list' %}">Elections</a></li>
+                <li class="breadcrumb-item"><a href="{% url 'elections:election_detail' election.id %}">{{ election.name }}</a></li>
+                <li class="breadcrumb-item active">Candidacies - {{ riding.name }}</li>
+            </ol>
+        </nav>
+
+        <h2>Candidacies for {{ riding.name }}</h2>
+
+        {% if pending_candidacies %}
+        <div class="card">
+            <div class="card-body">
+                <div class="table-responsive">
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th scope="col">Candidate</th>
+                                <th scope="col">Party</th>
+                                <th scope="col">Declared</th>
+                                <th scope="col">Flags</th>
+                                <th scope="col">Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for candidacy in pending_candidacies %}
+                            <tr>
+                                <th scope="row">
+                                    <a href="{% url 'user_profile' candidacy.candidate.user.id %}">
+                                        {% include 'includes/avatar.html' with avatar_user=candidacy.candidate.user size=24 %}
+                                        {{ candidacy.candidate.user.username }}
+                                    </a>
+                                </th>
+                                <td>{{ candidacy.party.abbreviation|default:"Independent" }}</td>
+                                <td>{{ candidacy.declared_at|date:"M d, Y g:i A" }}</td>
+                                <td>
+                                    {% for flag in candidacy.flags %}
+                                        <span class="badge bg-warning text-dark">{{ flag }}</span>
+                                    {% endfor %}
+                                </td>
+                                <td>
+                                    <div class="btn-group btn-group-sm">
+                                        <form method="post" action="{% url 'elections:approve_candidacy' candidacy.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-success">✓ Approve</button>
+                                        </form>
+                                        <form method="post" action="{% url 'elections:reject_candidacy' candidacy.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-danger">✗ Reject</button>
+                                        </form>
+                                    </div>
+                                </td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+        {% else %}
+        <div class="alert alert-info">
+            No pending candidacies.
+        </div>
+        {% endif %}
+
+        <div class="mt-3">
+            <a href="{% url 'elections:election_detail' election.id %}" class="btn btn-secondary">Back to Election</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

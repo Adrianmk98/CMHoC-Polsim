@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h3>🎭 Create New Political Party</h3>
@@ -14,7 +14,7 @@
                     {% csrf_token %}
 
                     <div class="mb-3">
-                        <label class="form-label">Party Name *</label>
+                        <label class="form-label" for="{{ form.name.id_for_label }}">Party Name *</label>
                         {{ form.name }}
                         {% if form.name.errors %}
                             <div class="text-danger">{{ form.name.errors }}</div>
@@ -22,7 +22,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Abbreviation *</label>
+                        <label class="form-label" for="{{ form.abbreviation.id_for_label }}">Abbreviation *</label>
                         {{ form.abbreviation }}
                         <small class="form-text text-muted">Short form (e.g., LPC, CPC, NDP)</small>
                         {% if form.abbreviation.errors %}
@@ -31,7 +31,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Party Color *</label>
+                        <label class="form-label" for="{{ form.color.id_for_label }}">Party Color *</label>
                         {{ form.color }}
                         <small class="form-text text-muted">This will be used for party branding</small>
                         {% if form.color.errors %}
@@ -40,7 +40,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Ideology *</label>
+                        <label class="form-label" for="{{ form.ideology.id_for_label }}">Ideology *</label>
                         {{ form.ideology }}
                         {% if form.ideology.errors %}
                             <div class="text-danger">{{ form.ideology.errors }}</div>
@@ -48,7 +48,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Platform *</label>
+                        <label class="form-label" for="{{ form.platform.id_for_label }}">Platform *</label>
                         {{ form.platform }}
                         <small class="form-text text-muted">Describe your party's policies and vision</small>
                         {% if form.platform.errors %}
@@ -57,7 +57,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Party Constitution PDF</label>
+                        <label class="form-label" for="{{ form.constitution_pdf.id_for_label }}">Party Constitution PDF</label>
                         {{ form.constitution_pdf }}
                         <small class="form-text text-muted">Optional: upload a PDF of the party constitution, viewable in-browser on the party's page</small>
                         {% if form.constitution_pdf.errors %}

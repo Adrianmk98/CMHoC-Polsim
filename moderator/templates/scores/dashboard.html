@@ -43,8 +43,8 @@
             <input type="hidden" name="session_id" value="{{ active_session.id }}">
             <input type="hidden" name="next" value="{{ request.path }}?session={{ active_session.id }}">
             <div class="row g-2 align-items-end">
-                <div class="col-md-3">
-                    <label class="form-label mb-1 small">Player</label>
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label class="form-label mb-1 small" for="quickUser">Player</label>
                     <select name="_user_select" id="quickUser" class="form-select form-select-sm">
                         <option value="">— select player —</option>
                         {% for u in all_users %}
@@ -52,23 +52,23 @@
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label mb-1 small">Type</label>
-                    <select name="score_type" class="form-select form-select-sm">
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small" for="quickScoreType">Type</label>
+                    <select name="score_type" id="quickScoreType" class="form-select form-select-sm">
                         {% for value, label in score_types %}
                             <option value="{{ value }}">{{ label }}</option>
                         {% endfor %}
                     </select>
                 </div>
-                <div class="col-md-2">
-                    <label class="form-label mb-1 small">Score</label>
-                    <input type="number" step="0.01" name="score" class="form-control form-control-sm" placeholder="0.00" required>
+                <div class="col-6 col-sm-4 col-md-2">
+                    <label class="form-label mb-1 small" for="quickScore">Score</label>
+                    <input type="number" step="0.01" id="quickScore" name="score" class="form-control form-control-sm" placeholder="0.00" required>
                 </div>
-                <div class="col-md-3">
-                    <label class="form-label mb-1 small">Description</label>
-                    <input type="text" name="description" class="form-control form-control-sm" placeholder="e.g. Bill C-42">
+                <div class="col-12 col-sm-6 col-md-3">
+                    <label class="form-label mb-1 small" for="quickDescription">Description</label>
+                    <input type="text" id="quickDescription" name="description" class="form-control form-control-sm" placeholder="e.g. Bill C-42">
                 </div>
-                <div class="col-md-2">
+                <div class="col-12 col-sm-4 col-md-2">
                     <button type="submit" class="btn btn-success btn-sm w-100" id="quickAddBtn" disabled>Add Score</button>
                 </div>
             </div>
@@ -83,25 +83,25 @@
         <table class="table table-sm table-hover mb-0">
             <thead class="table-dark">
                 <tr>
-                    <th>#</th>
-                    <th>Player</th>
-                    <th class="text-center">Active</th>
-                    <th class="text-end">LT</th>
-                    <th class="text-end">Pos</th>
-                    <th class="text-end">Debate</th>
-                    <th class="text-end">Press</th>
-                    <th class="text-end">Leg.</th>
-                    <th class="text-end">Campaign</th>
-                    <th class="text-end fw-bold">Modifier</th>
-                    <th class="text-end fw-bold text-success">Active</th>
-                    <th></th>
+                    <th scope="col">#</th>
+                    <th scope="col">Player</th>
+                    <th scope="col" class="text-center">Active</th>
+                    <th scope="col" class="text-end">LT</th>
+                    <th scope="col" class="text-end">Pos</th>
+                    <th scope="col" class="text-end">Debate</th>
+                    <th scope="col" class="text-end">Press</th>
+                    <th scope="col" class="text-end">Leg.</th>
+                    <th scope="col" class="text-end">Campaign</th>
+                    <th scope="col" class="text-end fw-bold">Modifier</th>
+                    <th scope="col" class="text-end fw-bold text-success">Active</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
                 {% for p in players %}
                 <tr>
                     <td class="text-muted">{{ forloop.counter }}</td>
-                    <td>{% include 'includes/avatar.html' with avatar_user=p.user size=20 %} {{ p.user.username }}</td>
+                    <th scope="row">{% include 'includes/avatar.html' with avatar_user=p.user size=20 %} {{ p.user.username }}</th>
                     <td class="text-center">
                         {% if p.is_active_persona %}<span class="badge bg-success">✓</span>
                         {% else %}<span class="badge bg-secondary">✗</span>{% endif %}

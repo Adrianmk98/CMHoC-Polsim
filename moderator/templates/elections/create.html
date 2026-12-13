@@ -4,7 +4,7 @@
 
 {% block mod_content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'moderator:dashboard' %}">Moderator</a></li>
@@ -21,7 +21,7 @@
                     {% csrf_token %}
                     
                     <div class="mb-3">
-                        <label class="form-label">Election Type *</label>
+                        <label class="form-label" for="election_type">Election Type *</label>
                         <select name="election_type" class="form-select" id="election_type" required>
                             <option value="FEDERAL">Federal Election</option>
                             <option value="BY_ELECTION">By-Election</option>
@@ -30,20 +30,20 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Election Name *</label>
-                        <input type="text" name="name" class="form-control" required
+                        <label class="form-label" for="name">Election Name *</label>
+                        <input type="text" id="name" name="name" class="form-control" required
                                placeholder="e.g., 2024 Federal Election">
                         <small class="text-muted">Name displayed publicly</small>
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Election Date *</label>
-                        <input type="date" name="election_date" class="form-control" required>
+                        <label class="form-label" for="election_date">Election Date *</label>
+                        <input type="date" id="election_date" name="election_date" class="form-control" required>
                     </div>
 
                     <div class="mb-3" id="riding_select" style="display: none;">
-                        <label class="form-label">Riding (For By-Elections) *</label>
-                        <select name="riding" class="form-select">
+                        <label class="form-label" for="riding">Riding (For By-Elections) *</label>
+                        <select name="riding" id="riding" class="form-select">
                             <option value="">Select Riding...</option>
                             {% regroup ridings by province_display as province_list %}
                             {% for province in province_list %}
@@ -57,8 +57,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Description (Optional)</label>
-                        <textarea name="description" class="form-control" rows="3"
+                        <label class="form-label" for="description">Description (Optional)</label>
+                        <textarea id="description" name="description" class="form-control" rows="3"
                                   placeholder="Additional information about this election..."></textarea>
                     </div>
 

@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load humanize %}
 
 {% block title %}{{ party.get_name_display }} - Election History{% endblock %}
 
@@ -15,7 +16,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card mb-4">
             <div class="card-header text-white" style="background-color: {{ party.color }};">
                 <h2 class="mb-0">{{ party.get_name_display }}</h2>
@@ -46,21 +47,21 @@
                 <table class="table table-hover">
                     <thead>
                         <tr>
-                            <th>Election</th>
-                            <th>Date</th>
-                            <th>Seats Won</th>
-                            <th>Total Votes</th>
-                            <th>Change</th>
+                            <th scope="col">Election</th>
+                            <th scope="col">Date</th>
+                            <th scope="col">Seats Won</th>
+                            <th scope="col">Total Votes</th>
+                            <th scope="col">Change</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for data in elections_data %}
                         <tr>
-                            <td>
+                            <th scope="row">
                                 <a href="{% url 'elections:election_detail' data.election.id %}">
                                     {{ data.election.name }}
                                 </a>
-                            </td>
+                            </th>
                             <td>{{ data.election.election_date|date:"F d, Y" }}</td>
                             <td>
                                 <strong>{{ data.seats }}</strong>
@@ -102,7 +103,7 @@
     </div>
 
     <!-- Sidebar -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Party Information</h6>

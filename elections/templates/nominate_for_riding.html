@@ -1,0 +1,48 @@
+{% extends 'base.html' %}
+
+{% block title %}Nominate for {{ contest.riding.name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4>Nominate Yourself</h4>
+                <p class="mb-0">{{ contest.party.name }} - {{ contest.riding.name }}</p>
+            </div>
+            <div class="card-body">
+                {% if contest.closes_at %}<p><strong>Closes:</strong> {{ contest.closes_at|date:"F d, Y g:i A" }}</p>{% endif %}
+
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.platform.id_for_label }}">Campaign Platform *</label>
+                        {{ form.platform }}
+                        {% if form.platform.errors %}
+                            <div class="text-danger" id="{{ form.platform.id_for_label }}-error">{{ form.platform.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="alert alert-info">
+                        <ul class="mb-0">
+                            <li>Your nomination will be visible to all {{ contest.party.abbreviation }} members</li>
+                            <li>Members can vote for any candidate</li>
+                            <li>The candidate with the most votes becomes the party's nominee, but the party isn't bound to run them (by-law s.46.5)</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg flex-grow-1">
+                            Submit Nomination
+                        </button>
+                        <a href="{% url 'elections:nomination_contest_detail' contest.pk %}" class="btn btn-secondary btn-lg">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

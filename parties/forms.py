@@ -47,6 +47,27 @@ class PartyForm(forms.ModelForm):
                 raise forms.ValidationError('PDF must be smaller than 20MB.')
         return pdf
 
+    def clean_color(self):
+        color = self.cleaned_data.get('color', '')
+        if len(color) == 7 and color.startswith('#'):
+            try:
+                r, g, b = (int(color[i:i + 2], 16) for i in (1, 3, 5))
+            except ValueError:
+                return color
+
+            def linear(c):
+                c = c / 255
+                return c / 12.92 if c <= 0.03928 else ((c + 0.055) / 1.055) ** 2.4
+
+            luminance = 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+            contrast_with_white = (1.0 + 0.05) / (luminance + 0.05)
+            if contrast_with_white < 4.5:
+                raise forms.ValidationError(
+                    'This color is too light to read as white text on the party badge. '
+                    'Please pick a darker shade.'
+                )
+        return color
+
 
 class LeadershipElectionForm(forms.ModelForm):
     """Form for creating a leadership election"""

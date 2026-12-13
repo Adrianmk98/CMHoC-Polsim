@@ -28,7 +28,7 @@
         <h4>Featured</h4>
     </div>
     {% for pr in featured %}
-    <div class="col-md-4 mb-3">
+    <div class="col-6 col-md-4 mb-3">
         <div class="card h-100 border-primary">
             <div class="card-body">
                 <span class="badge bg-primary mb-2">Featured</span>
@@ -56,29 +56,29 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" class="row g-3">
-            <div class="col-md-4">
-                <label class="form-label">Search</label>
-                <input type="text" name="search" class="form-control" placeholder="Search..." value="{{ search_query|default:'' }}">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="press_search">Search</label>
+                <input type="text" id="press_search" name="search" class="form-control" placeholder="Search..." value="{{ search_query|default:'' }}">
             </div>
-            <div class="col-md-3">
-                <label class="form-label">Category</label>
-                <select name="category" class="form-select">
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="press_category">Category</label>
+                <select name="category" id="press_category" class="form-select">
                     <option value="">All Categories</option>
                     {% for value, label in categories %}
                         <option value="{{ value }}" {% if current_category == value %}selected{% endif %}>{{ label }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-3">
-                <label class="form-label">Tag</label>
-                <select name="tag" class="form-select">
+            <div class="col-12 col-md-3">
+                <label class="form-label" for="press_tag">Tag</label>
+                <select name="tag" id="press_tag" class="form-select">
                     <option value="">All Tags</option>
                     {% for tag in tags %}
                         <option value="{{ tag }}" {% if current_tag == tag %}selected{% endif %}>{{ tag }}</option>
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-2 d-flex align-items-end">
+            <div class="col-12 col-md-2 d-flex align-items-end">
                 <button type="submit" class="btn btn-primary w-100">Filter</button>
             </div>
         </form>

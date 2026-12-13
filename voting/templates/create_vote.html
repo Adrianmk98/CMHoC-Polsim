@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb">
                 <li class="breadcrumb-item"><a href="{% url 'voting:bill_list' %}">Bills</a></li>
@@ -31,7 +31,7 @@
                         {{ form.vote_type }}
                         <small class="form-text text-muted">Select the type of vote being conducted</small>
                         {% if form.vote_type.errors %}
-                            <div class="text-danger">{{ form.vote_type.errors }}</div>
+                            <div class="text-danger" id="{{ form.vote_type.id_for_label }}-error">{{ form.vote_type.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -40,7 +40,7 @@
                         {{ form.description }}
                         <small class="form-text text-muted">Describe what is being voted on (e.g., "Vote on second reading of Bill C-1")</small>
                         {% if form.description.errors %}
-                            <div class="text-danger">{{ form.description.errors }}</div>
+                            <div class="text-danger" id="{{ form.description.id_for_label }}-error">{{ form.description.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -49,7 +49,7 @@
                         {{ form.closes_at }}
                         <small class="form-text text-muted">When should voting close? Format: YYYY-MM-DD HH:MM (24-hour time)</small>
                         {% if form.closes_at.errors %}
-                            <div class="text-danger">{{ form.closes_at.errors }}</div>
+                            <div class="text-danger" id="{{ form.closes_at.id_for_label }}-error">{{ form.closes_at.errors }}</div>
                         {% endif %}
                     </div>
 

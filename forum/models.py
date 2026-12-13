@@ -65,6 +65,10 @@ class Riding(models.Model):
         help_text="Baseline party's vote share %% for projections"
     )
     lean = models.CharField(max_length=10, choices=LEAN_CHOICES, null=True, blank=True)
+    predecessors = models.ManyToManyField(
+        'self', symmetrical=False, blank=True, related_name='successors',
+        help_text="Former riding(s) this one overlaps/replaces after redistricting"
+    )
 
     class Meta:
         ordering = ['name']

@@ -70,6 +70,11 @@ urlpatterns = [
     path('users/', views.user_dashboard, name='user_dashboard'),
     path('users/<int:profile_id>/edit/', views.mod_edit_user_profile, name='mod_edit_user_profile'),
 
+    # Electoral map (riding boundaries)
+    path('map/', views.map_dashboard, name='map_dashboard'),
+    path('map/rescan-predecessors/', views.rescan_predecessors, name='rescan_predecessors'),
+    path('map/<int:election_id>/riding/<int:riding_id>/draw/', views.draw_riding_boundary, name='draw_riding_boundary'),
+
     # Audit log
     path('audit/', views.audit_log, name='audit_log'),
 ]

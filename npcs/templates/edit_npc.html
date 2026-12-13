@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h3>Edit NPC: {{ npc.user_profile.user.username }}</h3>
@@ -21,18 +21,18 @@
                     {% csrf_token %}
 
                     <div class="mb-3">
-                        <label class="form-label">Persona *</label>
+                        <label class="form-label" for="id_persona">Persona *</label>
                         {{ form.persona }}
                         {% if form.persona.errors %}
-                            <div class="text-danger">{{ form.persona.errors }}</div>
+                            <div class="text-danger" id="id_persona-error">{{ form.persona.errors }}</div>
                         {% endif %}
                     </div>
 
                     <div class="mb-3 form-check">
                         {{ form.is_active }}
-                        <label class="form-check-label">Active</label>
+                        <label class="form-check-label" for="id_is_active">Active</label>
                         {% if form.is_active.errors %}
-                            <div class="text-danger">{{ form.is_active.errors }}</div>
+                            <div class="text-danger" id="id_is_active-error">{{ form.is_active.errors }}</div>
                         {% endif %}
                     </div>
 

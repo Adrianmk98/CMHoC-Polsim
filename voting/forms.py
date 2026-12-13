@@ -6,7 +6,23 @@ from .models import Bill, Vote, Ballot
 BILL_PDF_MAX_SIZE = 20 * 1024 * 1024
 
 
-class BillForm(forms.ModelForm):
+class AriaFormMixin:
+    """Wires aria-describedby/aria-invalid so screen readers hear field errors."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for name, field in self.fields.items():
+            widget_id = field.widget.attrs.get('id', f'id_{name}')
+            field.widget.attrs.setdefault('aria-describedby', f'{widget_id}-error')
+
+    def full_clean(self):
+        super().full_clean()
+        for name, field in self.fields.items():
+            if name in self.errors:
+                field.widget.attrs['aria-invalid'] = 'true'
+
+
+class BillForm(AriaFormMixin, forms.ModelForm):
     seconder = forms.ModelChoiceField(
         queryset=User.objects.order_by('username'),
         required=False,
@@ -38,7 +54,7 @@ class BillForm(forms.ModelForm):
         return pdf
 
 
-class VoteForm(forms.ModelForm):
+class VoteForm(AriaFormMixin, forms.ModelForm):
     class Meta:
         model = Vote
         fields = ['vote_type', 'description', 'closes_at']

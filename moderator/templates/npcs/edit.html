@@ -16,7 +16,7 @@
 </div>
 
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h3>Edit NPC: {{ npc.user_profile.user.username }}</h3>
@@ -33,34 +33,34 @@
                     {% csrf_token %}
 
                     <div class="mb-3">
-                        <label class="form-label">Persona *</label>
+                        <label class="form-label" for="id_persona">Persona *</label>
                         {{ form.persona }}
                         {% if form.persona.errors %}
-                            <div class="text-danger">{{ form.persona.errors }}</div>
+                            <div class="text-danger" id="id_persona-error">{{ form.persona.errors }}</div>
                         {% endif %}
                     </div>
 
                     <div class="mb-3 form-check">
                         {{ form.is_active }}
-                        <label class="form-check-label">Active</label>
+                        <label class="form-check-label" for="id_is_active">Active</label>
                         {% if form.is_active.errors %}
-                            <div class="text-danger">{{ form.is_active.errors }}</div>
+                            <div class="text-danger" id="id_is_active-error">{{ form.is_active.errors }}</div>
                         {% endif %}
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Reply Chance (0-1)</label>
+                        <label class="form-label" for="id_reply_chance">Reply Chance (0-1)</label>
                         {{ form.reply_chance }}
                         {% if form.reply_chance.errors %}
-                            <div class="text-danger">{{ form.reply_chance.errors }}</div>
+                            <div class="text-danger" id="id_reply_chance-error">{{ form.reply_chance.errors }}</div>
                         {% endif %}
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Cooldown Minutes</label>
+                        <label class="form-label" for="id_cooldown_minutes">Cooldown Minutes</label>
                         {{ form.cooldown_minutes }}
                         {% if form.cooldown_minutes.errors %}
-                            <div class="text-danger">{{ form.cooldown_minutes.errors }}</div>
+                            <div class="text-danger" id="id_cooldown_minutes-error">{{ form.cooldown_minutes.errors }}</div>
                         {% endif %}
                     </div>
 

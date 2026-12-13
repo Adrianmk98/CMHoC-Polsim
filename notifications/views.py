@@ -44,8 +44,9 @@ def notification_list(request):
 def mark_as_read(request, notification_id):
     """Mark a notification as read"""
     notification = get_object_or_404(Notification, pk=notification_id, user=request.user)
-    notification.mark_as_read()
-    
+    if request.method == 'POST':
+        notification.mark_as_read()
+
     # Redirect to link if provided, otherwise back to notifications
     if notification.link:
         return redirect(notification.link)

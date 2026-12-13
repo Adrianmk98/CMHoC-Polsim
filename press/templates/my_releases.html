@@ -20,20 +20,20 @@
             <table class="table table-hover">
                 <thead>
                     <tr>
-                        <th>Title</th>
-                        <th>Category</th>
-                        <th>Published</th>
-                        <th>Views</th>
-                        <th>Status</th>
-                        <th>Actions</th>
+                        <th scope="col">Title</th>
+                        <th scope="col">Category</th>
+                        <th scope="col">Published</th>
+                        <th scope="col">Views</th>
+                        <th scope="col">Status</th>
+                        <th scope="col">Actions</th>
                     </tr>
                 </thead>
                 <tbody>
                     {% for pr in press_releases %}
                     <tr>
-                        <td>
+                        <th scope="row">
                             <a href="{% url 'press:detail' pr.pk %}">{{ pr.title }}</a>
-                        </td>
+                        </th>
                         <td>
                             <span class="badge bg-secondary">{{ pr.get_category_display }}</span>
                         </td>

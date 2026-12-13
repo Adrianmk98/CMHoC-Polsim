@@ -22,31 +22,33 @@
                     <table class="table">
                         <thead>
                             <tr>
-                                <th>User</th>
-                                <th>Message</th>
-                                <th>Requested</th>
-                                <th>Actions</th>
+                                <th scope="col">User</th>
+                                <th scope="col">Message</th>
+                                <th scope="col">Requested</th>
+                                <th scope="col">Actions</th>
                             </tr>
                         </thead>
                         <tbody>
                             {% for request in pending_requests %}
                             <tr>
-                                <td>
+                                <th scope="row">
                                     <a href="{% url 'user_profile' request.user.id %}">
                                         {% include 'includes/avatar.html' with avatar_user=request.user size=24 %}
                                         {{ request.user.username }}
                                     </a>
-                                </td>
+                                </th>
                                 <td>{{ request.message|default:"No message"|truncatewords:15 }}</td>
                                 <td>{{ request.requested_at|date:"M d, Y g:i A" }}</td>
                                 <td>
                                     <div class="btn-group btn-group-sm">
-                                        <a href="{% url 'parties:approve_request' request.pk %}" class="btn btn-success">
-                                            ✓ Approve
-                                        </a>
-                                        <a href="{% url 'parties:reject_request' request.pk %}" class="btn btn-danger">
-                                            ✗ Reject
-                                        </a>
+                                        <form method="post" action="{% url 'parties:approve_request' request.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-success">✓ Approve</button>
+                                        </form>
+                                        <form method="post" action="{% url 'parties:reject_request' request.pk %}" class="d-inline">
+                                            {% csrf_token %}
+                                            <button type="submit" class="btn btn-danger">✗ Reject</button>
+                                        </form>
                                     </div>
                                 </td>
                             </tr>

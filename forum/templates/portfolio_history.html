@@ -16,7 +16,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card mb-3">
             <div class="card-header bg-primary text-white">
                 <h3 class="mb-0">Minister of {{ portfolio }}</h3>
@@ -40,7 +40,7 @@
                     <div class="card mb-3 {% if position.is_current %}border-success{% endif %}">
                         <div class="card-body">
                             <div class="row">
-                                <div class="col-md-8">
+                                <div class="col-12 col-md-8">
                                     <h6 class="mb-1">
                                         <a href="{% url 'user_profile' position.user_profile.user.id %}">
                                             {% include 'includes/avatar.html' with avatar_user=position.user_profile.user size=24 %}
@@ -67,7 +67,7 @@
                                         <p class="mt-2 mb-0 text-muted"><small>{{ position.notes }}</small></p>
                                     {% endif %}
                                 </div>
-                                <div class="col-md-4 text-end">
+                                <div class="col-12 col-md-4 text-end">
                                     <small class="text-muted">
                                         {{ position.start_date|date:"M d, Y" }} - 
                                         {% if position.end_date %}
@@ -93,7 +93,7 @@
         {% endif %}
     </div>
 
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Portfolio Information</h6>

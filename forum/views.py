@@ -7,9 +7,9 @@ from .models import Cabinet, PositionHistory, UserProfile
 from django.contrib.auth.models import User
 from voting.models import Bill, Vote
 from django.contrib.auth import login, authenticate, logout as auth_logout
-from django.contrib.auth.forms import UserCreationForm, AuthenticationForm
 from django.shortcuts import render, redirect
 from django.contrib import messages
+from .forms import AccessibleAuthenticationForm as AuthenticationForm, AccessibleUserCreationForm as UserCreationForm
 
 def index(request):
     """
@@ -176,22 +176,53 @@ def riding_list(request):
 
 
 def riding_detail(request, riding_id):
-    """Display riding details and current MP"""
+    """Display riding details, current MP, its shape (if drawn), and any
+    predecessor/successor ridings from redistricting."""
+    import json
     from .models import Riding
-    
+    from elections.models import RidingBoundary
+
     riding = get_object_or_404(Riding, pk=riding_id)
     current_mp = riding.current_mp()
-    
+
     # Get all MPs who have represented this riding
     past_mps = PositionHistory.objects.filter(
         riding_obj=riding,
         position_type='MP'
     ).select_related('user_profile__user', 'user_profile__party').order_by('-start_date')
-    
+
+    def latest_boundary(r):
+        return RidingBoundary.objects.filter(riding=r).order_by('-effective_election__election_date').first()
+
+    boundary = latest_boundary(riding)
+    predecessors = riding.predecessors.all().order_by('name')
+    successors = riding.successors.all().order_by('name')
+
+    predecessor_rows = [
+        {'riding': pred, 'boundary': latest_boundary(pred)}
+        for pred in predecessors
+    ]
+
+    map_data = {
+        'current': {
+            'name': riding.name,
+            'geometry': boundary.boundary if boundary else None,
+        },
+        'predecessors': [
+            {'name': row['riding'].name, 'geometry': row['boundary'].boundary if row['boundary'] else None}
+            for row in predecessor_rows
+        ],
+    }
+
     context = {
         'riding': riding,
         'current_mp': current_mp,
         'past_mps': past_mps,
+        'boundary': boundary,
+        'predecessor_rows': predecessor_rows,
+        'successors': successors,
+        'map_data_json': json.dumps(map_data),
+        'has_any_shape': bool(boundary) or any(row['boundary'] for row in predecessor_rows),
     }
     return render(request, 'riding_detail.html', context)
 
@@ -275,6 +306,8 @@ def manage_cabinet(request):
 
     # Check if user is the PM of current cabinet, or a moderator with cabinet permission
     if request.user != current_cabinet.prime_minister and not can_manage_cabinet(request.user):
+        from moderator.audit import log_denied
+        log_denied(request.user, 'manage_cabinet', current_cabinet, view_name='manage_cabinet', reason='Not PM or cabinet manager')
         messages.error(request, "Only the Prime Minister (or a moderator) can manage the cabinet.")
         return redirect('cabinet_list')
     
@@ -295,11 +328,13 @@ def add_cabinet_position(request):
     from .models import Cabinet, CabinetPosition, UserProfile
     from django import forms
     from moderator.permissions import can_manage_cabinet
-    from moderator.audit import log_action
+    from moderator.audit import log_action, log_denied
 
     current_cabinet = Cabinet.objects.filter(is_current=True).first()
 
     if not current_cabinet or (request.user != current_cabinet.prime_minister and not can_manage_cabinet(request.user)):
+        if current_cabinet:
+            log_denied(request.user, 'add_cabinet_position', current_cabinet, view_name='add_cabinet_position', reason='Not PM or cabinet manager')
         messages.error(request, "Only the Prime Minister (or a moderator) can add cabinet positions.")
         return redirect('cabinet_list')
     
@@ -371,12 +406,13 @@ def remove_cabinet_position(request, position_id):
     """Remove a cabinet position (set end date)"""
     from .models import Cabinet, CabinetPosition
     from moderator.permissions import can_manage_cabinet
-    from moderator.audit import log_action
+    from moderator.audit import log_action, log_denied
 
     position = get_object_or_404(CabinetPosition, pk=position_id)
     current_cabinet = Cabinet.objects.filter(is_current=True).first()
 
     if not current_cabinet or (request.user != current_cabinet.prime_minister and not can_manage_cabinet(request.user)):
+        log_denied(request.user, 'remove_cabinet_position', position, view_name='remove_cabinet_position', reason='Not PM or cabinet manager')
         messages.error(request, "Only the Prime Minister (or a moderator) can remove cabinet positions.")
         return redirect('cabinet_list')
 
@@ -406,12 +442,13 @@ def edit_cabinet_position(request, position_id):
     from .models import Cabinet, CabinetPosition
     from django import forms
     from moderator.permissions import can_manage_cabinet
-    from moderator.audit import log_action, diff_fields
+    from moderator.audit import log_action, diff_fields, log_denied
 
     position = get_object_or_404(CabinetPosition, pk=position_id)
     current_cabinet = Cabinet.objects.filter(is_current=True).first()
 
     if not current_cabinet or (request.user != current_cabinet.prime_minister and not can_manage_cabinet(request.user)):
+        log_denied(request.user, 'edit_cabinet_position', position, view_name='edit_cabinet_position', reason='Not PM or cabinet manager')
         messages.error(request, "Only the Prime Minister (or a moderator) can edit cabinet positions.")
         return redirect('cabinet_list')
 

@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from .models import PressRelease, PressImage, PressComment
 from .forms import PressReleaseForm, ImageUploadForm, PressCommentForm
+from moderator.audit import log_action, log_denied, diff_fields
 
 
 def _active_score_session():
@@ -73,8 +74,12 @@ def press_detail(request, pk):
     """View a single press release"""
     press_release = get_object_or_404(PressRelease, pk=pk, is_published=True)
     
-    # Increment view count
-    press_release.increment_views()
+    # Increment view count, but only once per visitor per session
+    seen = request.session.setdefault('viewed_press_releases', [])
+    if pk not in seen:
+        press_release.increment_views()
+        seen.append(pk)
+        request.session.modified = True
     
     # Get approved comments
     comments = press_release.comments.filter(is_approved=True).select_related('author__profile__party')
@@ -87,6 +92,7 @@ def press_detail(request, pk):
             comment.press_release = press_release
             comment.author = request.user
             comment.save()
+            log_action(request.user, 'create', comment, view_name='press_detail')
             messages.success(request, 'Your comment has been posted!')
             return redirect('press:detail', pk=pk)
     else:
@@ -127,6 +133,7 @@ def press_create(request):
                 pass
             
             press_release.save()
+            log_action(request.user, 'create', press_release, view_name='press_create')
             messages.success(request, 'Press release created successfully!')
             return redirect('press:detail', pk=press_release.pk)
     else:
@@ -146,13 +153,16 @@ def press_edit(request, pk):
 
     # Check permission
     if press_release.author != request.user and not request.user.is_staff:
+        log_denied(request.user, 'press_edit', press_release, view_name='press_edit', reason='Not author')
         messages.error(request, "You don't have permission to edit this press release.")
         return redirect('press:detail', pk=pk)
 
     if request.method == 'POST':
+        before = {'title': press_release.title, 'content': press_release.content, 'category': press_release.category}
         form = PressReleaseForm(request.POST, instance=press_release)
         if form.is_valid():
             form.save()
+            log_action(request.user, 'update', press_release, view_name='press_edit', changes=diff_fields(press_release, list(before.keys()), before))
             messages.success(request, 'Press release updated successfully!')
             return redirect('press:detail', pk=press_release.pk)
     else:
@@ -173,10 +183,12 @@ def press_delete(request, pk):
 
     # Check permission
     if press_release.author != request.user and not request.user.is_staff:
+        log_denied(request.user, 'press_delete', press_release, view_name='press_delete', reason='Not author')
         messages.error(request, "You don't have permission to delete this press release.")
         return redirect('press:detail', pk=pk)
-    
+
     if request.method == 'POST':
+        log_action(request.user, 'delete', press_release, view_name='press_delete')
         press_release.delete()
         messages.success(request, 'Press release deleted successfully!')
         return redirect('press:list')

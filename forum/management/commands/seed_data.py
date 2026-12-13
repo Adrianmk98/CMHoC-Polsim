@@ -14,29 +14,95 @@ from forum.models import (
 from voting.models import Ballot, Bill, BillDebatePost, Vote
 from press.models import PressComment, PressRelease
 from parties.models import JoinRequest, Party, PartyMembership, PartyRole
-from elections.models import CandidateResult, Election, RidingElectionResult
+from elections.models import CandidateResult, Election, RidingBoundary, RidingElectionResult
+from elections.geo import find_overlapping_predecessors
 from scores.models import ParliamentSession, PlayerLT, ScoreEntry
 from npcs.models import NPCProfile
 
 TEST_PASSWORD = "testpass123"
 
-RIDINGS = [
-    ("Toronto Centre", "ON"), ("Ottawa South", "ON"), ("Scarborough North", "ON"),
-    ("Vancouver Granville", "BC"), ("Victoria", "BC"),
-    ("Calgary Centre", "AB"), ("Edmonton Strathcona", "AB"),
-    ("Westmount—Ville-Marie", "QC"), ("Papineau", "QC"), ("Quebec Centre", "QC"),
-    ("Winnipeg South", "MB"), ("Halifax", "NS"), ("Saint John", "NB"),
-    ("Regina—Wascana", "SK"), ("St. John's East", "NL"), ("Charlottetown", "PE"),
-    ("Whitehorse", "YT"),
-]
+# How many ridings to generate per province/territory (roughly proportional to
+# real seat counts, scaled down - ~163 total instead of the real 338, which is
+# still a "big" dataset for testing pagination/maps/elections without taking
+# forever to seed).
+PROVINCE_RIDING_COUNTS = {
+    "ON": 55, "QC": 38, "BC": 20, "AB": 17, "MB": 7, "SK": 7,
+    "NS": 6, "NB": 5, "NL": 3, "PE": 2, "YT": 1, "NT": 1, "NU": 1,
+}
 
-MP_NAMES = [
-    ("Sarah", "Chen"), ("Marcus", "Dubois"), ("Priya", "Sharma"), ("Liam", "O'Brien"),
-    ("Fatima", "Khan"), ("Jordan", "MacDonald"), ("Elena", "Petrov"), ("Noah", "Beaulieu"),
-    ("Grace", "Tremblay"), ("Caleb", "Nguyen"),
+PROVINCE_CITY_POOLS = {
+    "ON": ["Toronto", "Ottawa", "Hamilton", "London", "Kitchener", "Windsor", "Mississauga",
+           "Brampton", "Markham", "Vaughan", "Oshawa", "Barrie", "Kingston", "Sudbury",
+           "Thunder Bay", "Niagara Falls", "Guelph", "Cambridge", "Sault Ste. Marie", "Peterborough"],
+    "QC": ["Montreal", "Quebec City", "Laval", "Gatineau", "Longueuil", "Sherbrooke",
+           "Saguenay", "Trois-Rivières", "Terrebonne", "Drummondville", "Saint-Jean", "Rimouski"],
+    "BC": ["Vancouver", "Surrey", "Burnaby", "Richmond", "Kelowna", "Victoria", "Kamloops",
+           "Nanaimo", "Abbotsford", "Prince George"],
+    "AB": ["Calgary", "Edmonton", "Red Deer", "Lethbridge", "Medicine Hat", "Fort McMurray",
+           "St. Albert", "Grande Prairie"],
+    "MB": ["Winnipeg", "Brandon", "Steinbach"],
+    "SK": ["Saskatoon", "Regina", "Moose Jaw"],
+    "NS": ["Halifax", "Sydney", "Dartmouth"],
+    "NB": ["Saint John", "Fredericton", "Moncton"],
+    "NL": ["St. John's", "Corner Brook"],
+    "PE": ["Charlottetown", "Summerside"],
+    "YT": ["Whitehorse"],
+    "NT": ["Yellowknife"],
+    "NU": ["Iqaluit"],
+}
+
+RIDING_SUFFIXES = ["Centre", "North", "South", "East", "West", "Northeast", "Northwest", "Southeast", "Southwest"]
+
+FIRST_NAMES = [
+    "Sarah", "Marcus", "Priya", "Liam", "Fatima", "Jordan", "Elena", "Noah", "Grace", "Caleb",
+    "Olivia", "Ethan", "Sophia", "Mason", "Ava", "Lucas", "Mia", "Benjamin", "Charlotte", "Henry",
+    "Amara", "Dmitri", "Yuki", "Aaliyah", "Carlos", "Ingrid", "Tariq", "Nadia", "Kwame", "Ananya",
+    "Connor", "Isabelle", "Owen", "Maya", "Felix", "Zara", "Gabriel", "Chloe", "Samuel", "Leila",
+]
+LAST_NAMES = [
+    "Chen", "Dubois", "Sharma", "O'Brien", "Khan", "MacDonald", "Petrov", "Beaulieu", "Tremblay",
+    "Nguyen", "Singh", "Kowalski", "Rossi", "Johansson", "Lefebvre", "Martinez", "Adebayo", "Okafor",
+    "Ferreira", "Ivanov", "Kobayashi", "Hussain", "Larsen", "Costa", "Richter", "Novak", "Andersen",
+    "Fontaine", "Girard", "Belanger", "Picard", "Gagnon", "Roy", "Morin", "Bouchard", "Pelletier",
+    "MacKenzie", "Campbell", "Stewart", "Fraser",
 ]
 
 PARTY_CODES = ["LIB", "CON", "NDP", "BQ", "GRN", "PPC", "IND"]
+
+# Rough national vote-share weights used both to decide who wins each riding's
+# seed MP seat, and to build a full winners-and-losers candidate slate for
+# every riding's election result.
+PARTY_WEIGHTS = {"LIB": 35, "CON": 35, "NDP": 15, "GRN": 5, "PPC": 3, "IND": 2}
+QC_PARTY_WEIGHTS = {**PARTY_WEIGHTS, "BQ": 25}
+
+DEFAULT_CONTESTING_PARTIES = ["LIB", "CON", "NDP", "GRN", "PPC"]
+QC_CONTESTING_PARTIES = ["LIB", "CON", "NDP", "BQ", "GRN"]
+
+
+def weighted_party_choice(province_code):
+    weights = QC_PARTY_WEIGHTS if province_code == "QC" else PARTY_WEIGHTS
+    codes, wts = zip(*weights.items())
+    return random.choices(codes, weights=wts, k=1)[0]
+
+
+# Rough real-world anchor point (lng, lat) per province/territory, used to lay
+# out schematic (non-geographic) rectangular test polygons in a grid. These
+# are placeholder shapes for exercising the map/boundary/predecessor features
+# in tests - not real riding geography.
+PROVINCE_ANCHORS = {
+    "ON": (-85.0, 45.0), "QC": (-72.0, 47.0), "BC": (-123.0, 51.0), "AB": (-114.0, 53.0),
+    "MB": (-97.0, 50.0), "SK": (-106.0, 51.0), "NS": (-63.0, 45.0), "NB": (-66.0, 46.0),
+    "NL": (-57.0, 49.0), "PE": (-63.0, 46.3), "YT": (-135.0, 64.0), "NT": (-116.0, 65.0),
+    "NU": (-85.0, 66.0),
+}
+GRID_CELL_WIDTH = 0.5
+GRID_CELL_HEIGHT = 0.3
+GRID_CELL_GAP = 0.05
+
+# Provinces big enough to get a "retired" riding whose shape overlaps two of
+# the active grid cells, so the overlap-based predecessor auto-detection has
+# something real to find in seeded data.
+RETIRED_RIDING_PROVINCES = ["ON", "QC", "BC", "AB", "MB", "SK", "NS", "NB"]
 
 
 class Command(BaseCommand):
@@ -49,13 +115,14 @@ class Command(BaseCommand):
             parties = self.seed_forum_parties()
             org_parties = self.seed_party_orgs(parties)
             users, user_party_codes = self.seed_users(ridings, org_parties)
-            self.seed_party_leadership(org_parties, users)
-            self.seed_cabinet(users, parties)
+            self.seed_party_leadership(org_parties, users, user_party_codes)
+            self.seed_cabinet(users, user_party_codes, parties)
             bills = self.seed_bills(users)
             self.seed_votes_and_debates(bills, users)
             self.seed_press(parties, users)
             self.seed_leadership_and_confidence(org_parties, users)
-            self.seed_elections(ridings, parties, users, user_party_codes)
+            election = self.seed_elections(ridings, parties, users, user_party_codes)
+            self.seed_boundaries(ridings, election)
             self.seed_scores(users)
             self.seed_npcs(ridings, org_parties)
 
@@ -72,16 +139,30 @@ class Command(BaseCommand):
 
     def seed_ridings(self, provinces):
         ridings = []
-        for name, prov_code in RIDINGS:
-            riding, created = Riding.objects.get_or_create(
-                name=name,
-                defaults={"population": random.randint(60000, 120000), "is_active": True},
-            )
-            if created:
-                riding.provinces.add(provinces[prov_code])
-            ridings.append(riding)
+        for province_code, count in PROVINCE_RIDING_COUNTS.items():
+            pool = PROVINCE_CITY_POOLS[province_code]
+            for name in self._generate_riding_names(pool, RIDING_SUFFIXES, count, seed=province_code):
+                riding, created = Riding.objects.get_or_create(
+                    name=name,
+                    defaults={"population": random.randint(60000, 120000), "is_active": True},
+                )
+                if created:
+                    riding.provinces.add(provinces[province_code])
+                ridings.append(riding)
         self.stdout.write(f"Ridings: {len(ridings)}")
         return ridings
+
+    @staticmethod
+    def _generate_riding_names(city_pool, suffixes, count, seed):
+        """Realistic-sounding riding names ("Toronto North", "Montreal East") built
+        from a city pool x suffix pool. Shuffled with a seed tied to `seed`
+        (the province code) rather than the global random state, so re-running
+        this command always regenerates the *same* set of names per province -
+        otherwise every run would create a brand new batch of ridings instead
+        of recognizing the ones already seeded."""
+        combos = [f"{city} {suffix}" for city in city_pool for suffix in suffixes]
+        random.Random(seed).shuffle(combos)
+        return combos[:count]
 
     def seed_forum_parties(self):
         parties = {}
@@ -97,11 +178,13 @@ class Command(BaseCommand):
         return parties
 
     def seed_users(self, ridings, org_parties):
+        """One elected MP per riding, party assigned by weighted national/Quebec
+        vote-share so the overall caucus makeup looks roughly realistic."""
         users = []
         user_party_codes = {}
-        party_cycle = ["LIB", "LIB", "LIB", "CON", "CON", "NDP", "NDP", "BQ", "GRN", "PPC"]
-        for i, ((first, last), riding, party_code) in enumerate(zip(MP_NAMES, ridings, party_cycle)):
-            username = f"test_mp_{i+1:02d}"
+        for i, riding in enumerate(ridings):
+            first, last = random.choice(FIRST_NAMES), random.choice(LAST_NAMES)
+            username = f"test_mp_{i+1:03d}"
             user, created = User.objects.get_or_create(
                 username=username,
                 defaults={"first_name": first, "last_name": last, "email": f"{username}@example.test"},
@@ -116,12 +199,22 @@ class Command(BaseCommand):
             profile.bio = f"{first} {last} is the Member of Parliament for {riding.name}."
             profile.save()
 
-            # Joining the org triggers the signal that fills in profile.party/PartyHistory
-            org = org_parties.get(party_code)
-            if org:
-                PartyMembership.objects.get_or_create(
-                    user=user, party=org, defaults={"is_founding_member": True, "is_active": True},
-                )
+            if created:
+                # Party is only randomly chosen once, at creation - re-running this
+                # command must never try to switch an existing user to a different
+                # party, since the DB only allows one *active* membership per user.
+                province_code = riding.provinces.first().code if riding.provinces.exists() else None
+                party_code = weighted_party_choice(province_code)
+                # Joining the org triggers the signal that fills in profile.party/PartyHistory
+                # (independents have no joinable org, so they simply stay unaffiliated)
+                org = org_parties.get(party_code)
+                if org:
+                    PartyMembership.objects.get_or_create(
+                        user=user, party=org, defaults={"is_founding_member": True, "is_active": True},
+                    )
+            else:
+                existing_membership = PartyMembership.objects.filter(user=user, is_active=True).select_related('party').first()
+                party_code = existing_membership.party.abbreviation if existing_membership else None
 
             PositionHistory.objects.get_or_create(
                 user_profile=profile, position_type="MP", position_title="Member of Parliament",
@@ -132,8 +225,11 @@ class Command(BaseCommand):
         self.stdout.write(f"Test MPs: {len(users)}")
         return users, user_party_codes
 
-    def seed_cabinet(self, users, parties):
-        pm_user = users[0]  # LIB
+    def seed_cabinet(self, users, user_party_codes, parties):
+        lib_members = [u for u in users if user_party_codes.get(u.username) == "LIB"]
+        pool = lib_members if len(lib_members) >= 4 else users
+        pm_user = pool[0]
+
         cabinet, created = Cabinet.objects.get_or_create(
             name="47th Canadian Ministry",
             defaults={
@@ -144,9 +240,9 @@ class Command(BaseCommand):
         )
         portfolios = [
             ("PM", "Prime Minister", "Prime Minister", 1, pm_user),
-            ("MINISTER", "Finance", "Minister of Finance", 2, users[1]),
-            ("MINISTER", "Foreign Affairs", "Minister of Foreign Affairs", 3, users[2]),
-            ("MINISTER", "Health", "Minister of Health", 4, users[3] if len(users) > 3 else pm_user),
+            ("MINISTER", "Finance", "Minister of Finance", 2, pool[1]),
+            ("MINISTER", "Foreign Affairs", "Minister of Foreign Affairs", 3, pool[2]),
+            ("MINISTER", "Health", "Minister of Health", 4, pool[3] if len(pool) > 3 else pm_user),
         ]
         for position_type, portfolio, title, order, user in portfolios:
             profile = UserProfile.objects.get(user=user)
@@ -259,20 +355,20 @@ class Command(BaseCommand):
         self.stdout.write(f"Party orgs: {len(org_parties)}")
         return org_parties
 
-    def seed_party_leadership(self, org_parties, users):
-        leadership_specs = [
-            ("LIB", users[0], users[1] if len(users) > 1 else users[0]),
-            ("CON", users[4] if len(users) > 4 else users[0], users[0]),
-            ("NDP", users[5] if len(users) > 5 else users[0], users[0]),
-        ]
-        for code, leader, press_sec in leadership_specs:
+    def seed_party_leadership(self, org_parties, users, user_party_codes):
+        for code in ["LIB", "CON", "NDP", "BQ", "GRN", "PPC"]:
             org = org_parties.get(code)
             if not org:
                 continue
+            members = [u for u in users if user_party_codes.get(u.username) == code]
+            if not members:
+                continue
+            leader = members[0]
             PartyRole.objects.get_or_create(
                 party=org, user=leader, role="LEADER", defaults={"appointed_by": leader},
             )
-            if press_sec != leader:
+            if len(members) > 1:
+                press_sec = members[1]
                 PartyRole.objects.get_or_create(
                     party=org, user=press_sec, role="PRESS", defaults={"appointed_by": leader},
                 )
@@ -287,6 +383,10 @@ class Command(BaseCommand):
     # --- elections ---
 
     def seed_elections(self, ridings, parties, users, user_party_codes):
+        """One full federal election with a real winners-and-losers candidate
+        slate per riding: every riding gets 4-6 CandidateResult rows (the
+        seeded MP plus freshly-created losing candidates), with vote shares
+        weighted so the winner clearly wins but every loser gets real votes."""
         election, _ = Election.objects.get_or_create(
             name="46th General Election",
             defaults={
@@ -294,24 +394,153 @@ class Command(BaseCommand):
                 "is_completed": True, "total_seats": len(ridings),
             },
         )
+
+        profile_by_username = {u.username: UserProfile.objects.get(user=u) for u in users}
+        candidate_counter = 0
+        results_created = 0
+
         for riding, user in zip(ridings, users):
-            profile = UserProfile.objects.get(user=user)
-            total_votes = random.randint(20000, 45000)
-            result, created = RidingElectionResult.objects.get_or_create(
+            if RidingElectionResult.objects.filter(election=election, riding=riding).exists():
+                continue  # idempotent: don't re-seed a riding that already has a result
+
+            winner_profile = profile_by_username[user.username]
+            winner_party_code = user_party_codes.get(user.username)
+            province_code = riding.provinces.first().code if riding.provinces.exists() else None
+            contesting = list(QC_CONTESTING_PARTIES if province_code == "QC" else DEFAULT_CONTESTING_PARTIES)
+            if winner_party_code and winner_party_code not in contesting:
+                contesting.append(winner_party_code)
+
+            # Give every contesting party a random base weight, then boost the
+            # winner's so they clearly come out ahead - but every other party
+            # still gets a real, non-zero vote total.
+            weights = {code: random.uniform(0.4, 1.0) for code in contesting}
+            weights[winner_party_code] = weights.get(winner_party_code, 0.4) * random.uniform(1.8, 2.6)
+            total_weight = sum(weights.values())
+
+            total_votes = random.randint(28000, 55000)
+            result = RidingElectionResult.objects.create(
                 election=election, riding=riding,
-                defaults={
-                    "winner": profile, "total_votes_cast": total_votes,
-                    "total_registered_voters": total_votes + random.randint(5000, 15000),
-                },
+                winner=winner_profile, winning_party=parties.get(winner_party_code),
+                total_votes_cast=total_votes,
+                total_registered_voters=total_votes + random.randint(5000, 18000),
+            )
+
+            for code in contesting:
+                votes = max(1, int(total_votes * (weights[code] / total_weight)))
+                if code == winner_party_code:
+                    candidate_profile = winner_profile
+                    is_incumbent = True
+                else:
+                    candidate_counter += 1
+                    first, last = random.choice(FIRST_NAMES), random.choice(LAST_NAMES)
+                    username = f"test_candidate_{candidate_counter:04d}"
+                    candidate_user, created = User.objects.get_or_create(
+                        username=username,
+                        defaults={"first_name": first, "last_name": last, "email": f"{username}@example.test"},
+                    )
+                    if created:
+                        candidate_user.set_unusable_password()
+                        candidate_user.save()
+                    candidate_profile, _ = UserProfile.objects.get_or_create(user=candidate_user)
+                    is_incumbent = False
+
+                CandidateResult.objects.create(
+                    riding_result=result, candidate=candidate_profile, party=parties.get(code),
+                    votes=votes, is_winner=(code == winner_party_code), is_incumbent=is_incumbent,
+                )
+            results_created += 1
+
+        self.stdout.write(
+            f"Election results: {RidingElectionResult.objects.filter(election=election).count()} "
+            f"({results_created} newly seeded), candidates: {CandidateResult.objects.filter(riding_result__election=election).count()}"
+        )
+        return election
+
+    # --- riding boundaries / map ---
+
+    def seed_boundaries(self, ridings, election):
+        """Give every active riding a schematic (non-geographic) rectangular
+        polygon laid out in a grid per province, plus a handful of retired
+        ridings whose polygons deliberately overlap two active cells each -
+        so the map, boundary-drawing, and overlap-based predecessor
+        auto-detection features all have real test data without anyone
+        having to hand-draw anything first."""
+        retired_election, _ = Election.objects.get_or_create(
+            name="45th General Election",
+            defaults={
+                "election_type": "FEDERAL",
+                "election_date": timezone.now().date() - timedelta(days=1500),
+                "is_completed": True,
+            },
+        )
+
+        by_province = {}
+        for riding in ridings:
+            code = riding.provinces.first().code if riding.provinces.exists() else None
+            if code:
+                by_province.setdefault(code, []).append(riding)
+
+        grid_cells = {}  # riding.id -> (lng0, lat0, lng1, lat1)
+        for code, province_ridings in by_province.items():
+            anchor_lng, anchor_lat = PROVINCE_ANCHORS.get(code, (-95.0, 55.0))
+            cols = max(1, int(len(province_ridings) ** 0.5) + 1)
+            for i, riding in enumerate(province_ridings):
+                col, row = i % cols, i // cols
+                lng0 = anchor_lng + col * (GRID_CELL_WIDTH + GRID_CELL_GAP)
+                lat0 = anchor_lat + row * (GRID_CELL_HEIGHT + GRID_CELL_GAP)
+                lng1, lat1 = lng0 + GRID_CELL_WIDTH, lat0 + GRID_CELL_HEIGHT
+                grid_cells[riding.id] = (lng0, lat0, lng1, lat1)
+
+                RidingBoundary.objects.get_or_create(
+                    riding=riding, effective_election=election,
+                    defaults={"boundary": self._rect_polygon(lng0, lat0, lng1, lat1)},
+                )
+
+        self.stdout.write(f"Riding boundaries: {RidingBoundary.objects.filter(effective_election=election).count()}")
+
+        retired_count = 0
+        for code in RETIRED_RIDING_PROVINCES:
+            province_ridings = by_province.get(code)
+            if not province_ridings or len(province_ridings) < 2:
+                continue
+            a, b = province_ridings[0], province_ridings[1]
+            lng0_a, lat0_a, lng1_a, lat1_a = grid_cells[a.id]
+            lng0_b, lat0_b, lng1_b, lat1_b = grid_cells[b.id]
+            lng0, lng1 = min(lng0_a, lng0_b), max(lng1_a, lng1_b)
+            lat0, lat1 = min(lat0_a, lat0_b), max(lat1_a, lat1_b)
+
+            retired, created = Riding.objects.get_or_create(
+                name=f"{a.name.split(' ')[0]}—{b.name.split(' ')[0]} (Former)",
+                defaults={"is_active": False, "population": random.randint(55000, 90000)},
             )
             if created:
-                winner_votes = int(total_votes * random.uniform(0.38, 0.55))
-                party_code = user_party_codes.get(user.username)
-                CandidateResult.objects.create(
-                    riding_result=result, candidate=profile, party=parties.get(party_code),
-                    votes=winner_votes, is_winner=True, is_incumbent=True,
-                )
-        self.stdout.write(f"Election results: {RidingElectionResult.objects.filter(election=election).count()}")
+                province = a.provinces.first()
+                if province:
+                    retired.provinces.add(province)
+
+            RidingBoundary.objects.get_or_create(
+                riding=retired, effective_election=retired_election,
+                defaults={"boundary": self._rect_polygon(lng0, lat0, lng1, lat1)},
+            )
+            retired_count += 1
+
+            # Mirror what the live drawing tool does: auto-link predecessors
+            # whose shape overlaps, now that this retired riding exists.
+            for active_riding in (a, b):
+                active_boundary = RidingBoundary.objects.filter(riding=active_riding, effective_election=election).first()
+                if not active_boundary:
+                    continue
+                for predecessor in find_overlapping_predecessors(active_riding, active_boundary.boundary):
+                    active_riding.predecessors.add(predecessor)
+
+        self.stdout.write(f"Retired ridings with overlapping boundaries: {retired_count}")
+
+    @staticmethod
+    def _rect_polygon(lng0, lat0, lng1, lat1):
+        return {
+            "type": "Polygon",
+            "coordinates": [[[lng0, lat0], [lng0, lat1], [lng1, lat1], [lng1, lat0], [lng0, lat0]]],
+        }
 
     # --- scores ---
 

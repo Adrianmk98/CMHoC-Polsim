@@ -20,23 +20,25 @@
     </div>
     <div class="card-body">
         <form method="get" class="mb-3">
-            <input type="text" name="q" class="form-control" placeholder="Search username..." value="{{ search }}">
+            <label for="user_search" class="visually-hidden">Search username</label>
+            <input type="text" id="user_search" name="q" class="form-control" placeholder="Search username..." value="{{ search }}">
         </form>
 
+        <div class="table-responsive">
         <table class="table table-sm table-hover">
             <thead>
                 <tr>
-                    <th>Username</th>
-                    <th>Party</th>
-                    <th>Riding</th>
-                    <th>Role</th>
-                    <th></th>
+                    <th scope="col">Username</th>
+                    <th scope="col">Party</th>
+                    <th scope="col">Riding</th>
+                    <th scope="col">Role</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
                 {% for profile in profiles %}
                 <tr>
-                    <td>{{ profile.user.username }}</td>
+                    <th scope="row">{{ profile.user.username }}</th>
                     <td>{{ profile.party|default:"-" }}</td>
                     <td>{{ profile.get_riding_display|default:"-" }}</td>
                     <td>{{ profile.role|default:"-" }}</td>
@@ -49,6 +51,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         <p class="text-muted small">Moderator permission flags are not editable here - they're managed by site staff via Django admin.</p>
     </div>
 </div>

@@ -41,6 +41,7 @@
 
         {% if party.pending_requests %}
         <h6>Pending Join Requests</h6>
+        <div class="table-responsive">
         <table class="table table-sm mb-3">
             <tbody>
                 {% for jr in party.pending_requests %}
@@ -62,23 +63,25 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% endif %}
 
         <h6>Members &amp; Roles</h6>
         {% if party.active_members %}
+        <div class="table-responsive">
         <table class="table table-sm mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Member</th>
-                    <th>Roles</th>
-                    <th>Joined</th>
-                    <th></th>
+                    <th scope="col">Member</th>
+                    <th scope="col">Roles</th>
+                    <th scope="col">Joined</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
                 {% for membership in party.active_members %}
                 <tr>
-                    <td><small>{% include 'includes/avatar.html' with avatar_user=membership.user size=16 %} {{ membership.user.username }}{% if membership.is_founding_member %} <span class="badge bg-light text-dark">Founder</span>{% endif %}</small></td>
+                    <th scope="row"><small>{% include 'includes/avatar.html' with avatar_user=membership.user size=16 %} {{ membership.user.username }}{% if membership.is_founding_member %} <span class="badge bg-light text-dark">Founder</span>{% endif %}</small></th>
                     <td>
                         {% for role in party.active_roles %}
                             {% if role.user_id == membership.user_id %}
@@ -116,6 +119,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p class="text-muted mb-0">No members yet.</p>
         {% endif %}
