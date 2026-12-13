@@ -34,6 +34,7 @@ class AuditLog(models.Model):
         ('end', 'End'),
         ('approve', 'Approve'),
         ('reject', 'Reject'),
+        ('denied', 'Permission Denied'),
     ]
 
     actor = models.ForeignKey(User, on_delete=models.SET_NULL, null=True, related_name='audit_log_entries')
@@ -48,6 +49,11 @@ class AuditLog(models.Model):
     class Meta:
         ordering = ['-timestamp']
         verbose_name_plural = "Audit Logs"
+        indexes = [
+            models.Index(fields=['-timestamp']),
+            models.Index(fields=['action']),
+            models.Index(fields=['target_type']),
+        ]
 
     def __str__(self):
         who = self.actor.username if self.actor else 'unknown'

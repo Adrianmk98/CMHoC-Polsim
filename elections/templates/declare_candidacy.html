@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block title %}Declare Candidacy - {{ riding.name }}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-12 col-lg-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h4>Declare Your Candidacy</h4>
+                <p class="mb-0">{{ riding.name }} - {{ election.name }}</p>
+            </div>
+            <div class="card-body">
+                <form method="post">
+                    {% csrf_token %}
+
+                    <div class="mb-3">
+                        <label class="form-label" for="{{ form.statement.id_for_label }}">Candidacy Statement</label>
+                        {{ form.statement }}
+                        {% if form.statement.errors %}
+                            <div class="text-danger" id="{{ form.statement.id_for_label }}-error">{{ form.statement.errors }}</div>
+                        {% endif %}
+                    </div>
+
+                    <div class="alert alert-info">
+                        <ul class="mb-0">
+                            <li>Your declaration will be sent to your party leadership for approval, or to the Electoral Moderator if you're running as an independent.</li>
+                            <li>You can withdraw your candidacy at any time before the election.</li>
+                        </ul>
+                    </div>
+
+                    <div class="d-flex gap-2">
+                        <button type="submit" class="btn btn-primary btn-lg flex-grow-1">
+                            Declare Candidacy
+                        </button>
+                        <a href="{% url 'elections:election_detail' election.id %}" class="btn btn-secondary btn-lg">
+                            Cancel
+                        </a>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

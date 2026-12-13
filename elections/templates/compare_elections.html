@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load moderator_extras humanize %}
 
 {% block title %}Compare Elections - CMHoC{% endblock %}
 
@@ -45,18 +46,17 @@
         <table class="table table-bordered">
             <thead>
                 <tr>
-                    <th>Party</th>
+                    <th scope="col">Party</th>
                     {% for election in elections %}
-                    <th class="text-center">
+                    <th scope="col" class="text-center">
                         {{ election.name }}<br>
                         <small class="text-muted">{{ election.election_date.year }}</small>
                     </th>
                     {% endfor %}
-                    <th class="text-center">Change</th>
+                    <th scope="col" class="text-center">Change</th>
                 </tr>
             </thead>
             <tbody>
-                {% load custom_filters %}
                 {% regroup comparison_data.values|dictsort:"election.election_date" by election as elections_by_date %}
                 
                 {# Get all unique parties across all elections #}
@@ -88,11 +88,11 @@
                             </tr>
                             {% for party in election_data.seat_totals %}
                             <tr>
-                                <td>
+                                <th scope="row">
                                     <span class="party-badge" style="background-color: {{ party.party_color }};">
                                         {{ party.party_name }}
                                     </span>
-                                </td>
+                                </th>
                                 <td class="text-center">{{ party.seats }}</td>
                                 <td></td>
                             </tr>
@@ -154,22 +154,22 @@
         <table class="table table-hover">
             <thead>
                 <tr>
-                    <th>Election</th>
-                    <th>Date</th>
-                    <th>Total Seats</th>
-                    <th>Total Votes</th>
-                    <th>Turnout</th>
-                    <th>Winning Party</th>
+                    <th scope="col">Election</th>
+                    <th scope="col">Date</th>
+                    <th scope="col">Total Seats</th>
+                    <th scope="col">Total Votes</th>
+                    <th scope="col">Turnout</th>
+                    <th scope="col">Winning Party</th>
                 </tr>
             </thead>
             <tbody>
                 {% for election in elections %}
                 <tr>
-                    <td>
+                    <th scope="row">
                         <a href="{% url 'elections:election_detail' election.id %}">
                             {{ election.name }}
                         </a>
-                    </td>
+                    </th>
                     <td>{{ election.election_date|date:"F d, Y" }}</td>
                     <td>{{ election.total_seats }}</td>
                     <td>{{ election.total_votes_cast|intcomma }}</td>

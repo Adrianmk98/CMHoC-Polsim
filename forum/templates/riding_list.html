@@ -14,9 +14,9 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" class="row g-3">
-            <div class="col-md-6">
-                <label class="form-label">Filter by Province/Territory</label>
-                <select name="province" class="form-select" onchange="this.form.submit()">
+            <div class="col-12 col-md-6">
+                <label class="form-label" for="province_filter">Filter by Province/Territory</label>
+                <select name="province" id="province_filter" class="form-select" onchange="this.form.submit()">
     <option value="">All Provinces & Territories</option>
     {% for province in province_choices %}
     <option value="{{ province.code }}" {% if province_filter == province.code %}selected{% endif %}>

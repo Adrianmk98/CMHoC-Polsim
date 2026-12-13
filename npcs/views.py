@@ -4,6 +4,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 
 from .forms import NPCPersonaForm
 from .models import NPCProfile
+from moderator.audit import log_action, log_denied
 
 
 @login_required
@@ -16,6 +17,7 @@ def edit_npc(request, pk):
     can_manage_party = party is not None and party.can_user_manage(request.user)
 
     if not (can_manage_party or request.user.is_staff):
+        log_denied(request.user, 'edit_npc', npc, view_name='edit_npc', reason='Not party leadership')
         messages.error(request, "You don't have permission to edit this NPC.")
         return redirect('parties:detail', pk=party.pk) if party else redirect('forum:index')
 
@@ -26,6 +28,7 @@ def edit_npc(request, pk):
             if 'persona' in form.changed_data:
                 npc_instance.persona_manually_edited = True
             npc_instance.save()
+            log_action(request.user, 'update', npc_instance, view_name='edit_npc', changes={f: str(form.cleaned_data[f]) for f in form.changed_data})
             messages.success(request, 'NPC updated successfully!')
             return redirect('parties:detail', pk=party.pk) if party else redirect('forum:index')
     else:

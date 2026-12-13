@@ -30,7 +30,7 @@
                             {{ form.bill_number }}
                             <small class="form-text text-muted">Format: C-### for Commons bills, S-### for Senate bills</small>
                             {% if form.bill_number.errors %}
-                                <div class="text-danger">{{ form.bill_number.errors }}</div>
+                                <div class="text-danger" id="{{ form.bill_number.id_for_label }}-error">{{ form.bill_number.errors }}</div>
                             {% endif %}
                         </div>
 
@@ -38,7 +38,7 @@
                             <label for="{{ form.chamber.id_for_label }}" class="form-label">Chamber *</label>
                             {{ form.chamber }}
                             {% if form.chamber.errors %}
-                                <div class="text-danger">{{ form.chamber.errors }}</div>
+                                <div class="text-danger" id="{{ form.chamber.id_for_label }}-error">{{ form.chamber.errors }}</div>
                             {% endif %}
                         </div>
                     </div>
@@ -48,7 +48,7 @@
                         {{ form.title }}
                         <small class="form-text text-muted">The complete official title of the bill</small>
                         {% if form.title.errors %}
-                            <div class="text-danger">{{ form.title.errors }}</div>
+                            <div class="text-danger" id="{{ form.title.id_for_label }}-error">{{ form.title.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -57,7 +57,7 @@
                         {{ form.short_title }}
                         <small class="form-text text-muted">Optional: A shorter name for the bill (e.g., "Budget Act 2024")</small>
                         {% if form.short_title.errors %}
-                            <div class="text-danger">{{ form.short_title.errors }}</div>
+                            <div class="text-danger" id="{{ form.short_title.id_for_label }}-error">{{ form.short_title.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -66,7 +66,7 @@
                         {{ form.status }}
                         <small class="form-text text-muted">Current status of the bill</small>
                         {% if form.status.errors %}
-                            <div class="text-danger">{{ form.status.errors }}</div>
+                            <div class="text-danger" id="{{ form.status.id_for_label }}-error">{{ form.status.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -75,7 +75,7 @@
                         {{ form.summary }}
                         <small class="form-text text-muted">A brief summary of what the bill does (2-3 paragraphs)</small>
                         {% if form.summary.errors %}
-                            <div class="text-danger">{{ form.summary.errors }}</div>
+                            <div class="text-danger" id="{{ form.summary.id_for_label }}-error">{{ form.summary.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -84,7 +84,7 @@
                         {{ form.full_text }}
                         <small class="form-text text-muted">The complete text of the bill, including all sections and clauses</small>
                         {% if form.full_text.errors %}
-                            <div class="text-danger">{{ form.full_text.errors }}</div>
+                            <div class="text-danger" id="{{ form.full_text.id_for_label }}-error">{{ form.full_text.errors }}</div>
                         {% endif %}
                     </div>
 
@@ -93,7 +93,7 @@
                         {{ form.pdf }}
                         <small class="form-text text-muted">Optional: upload a PDF of the bill text, viewable in-browser on the bill's page</small>
                         {% if form.pdf.errors %}
-                            <div class="text-danger">{{ form.pdf.errors }}</div>
+                            <div class="text-danger" id="{{ form.pdf.id_for_label }}-error">{{ form.pdf.errors }}</div>
                         {% endif %}
                     </div>
 

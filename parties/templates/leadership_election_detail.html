@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card mb-4">
             <div class="card-header bg-primary text-white">
                 <h3>{{ election.title }}</h3>
@@ -67,9 +67,12 @@
                         {% endif %}
                         
                         {% if can_vote and election.is_open %}
-                            <a href="{% url 'parties:vote' election.pk candidate.pk %}" class="btn btn-primary mt-2">
-                                Vote for {{ candidate.user.username }}
-                            </a>
+                            <form method="post" action="{% url 'parties:vote' election.pk candidate.pk %}" class="mt-2">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">
+                                    Vote for {{ candidate.user.username }}
+                                </button>
+                            </form>
                         {% endif %}
                     </div>
                 </div>
@@ -83,7 +86,7 @@
     </div>
 
     <!-- Sidebar -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6 class="mb-0">Actions</h6>

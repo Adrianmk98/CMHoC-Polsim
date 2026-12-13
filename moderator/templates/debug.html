@@ -14,13 +14,14 @@
         <h5>User Information</h5>
     </div>
     <div class="card-body">
+        <div class="table-responsive">
         <table class="table">
             <tr>
-                <th>Username:</th>
+                <th scope="row">Username:</th>
                 <td>{{ debug_info.username }}</td>
             </tr>
             <tr>
-                <th>Is Authenticated:</th>
+                <th scope="row">Is Authenticated:</th>
                 <td>
                     {% if debug_info.is_authenticated %}
                         <span class="badge bg-success">✓ Yes</span>
@@ -30,7 +31,7 @@
                 </td>
             </tr>
             <tr>
-                <th>Is Staff (Admin):</th>
+                <th scope="row">Is Staff (Admin):</th>
                 <td>
                     {% if debug_info.is_staff %}
                         <span class="badge bg-success">✓ Yes</span>
@@ -40,6 +41,7 @@
                 </td>
             </tr>
         </table>
+        </div>
     </div>
 </div>
 
@@ -53,9 +55,10 @@
             <p><strong>Profile ID:</strong> {{ debug_info.profile_id }}</p>
             
             <h6>Direct Profile Fields:</h6>
+            <div class="table-responsive">
             <table class="table table-sm">
                 <tr>
-                    <th>is_moderator:</th>
+                    <th scope="row">is_moderator:</th>
                     <td>
                         {% if debug_info.is_moderator %}
                             <span class="badge bg-success">✓ True</span>
@@ -65,7 +68,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <th>can_manage_elections:</th>
+                    <th scope="row">can_manage_elections:</th>
                     <td>
                         {% if debug_info.can_manage_elections %}
                             <span class="badge bg-success">✓ True</span>
@@ -75,7 +78,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <th>can_manage_cabinet:</th>
+                    <th scope="row">can_manage_cabinet:</th>
                     <td>
                         {% if debug_info.can_manage_cabinet %}
                             <span class="badge bg-success">✓ True</span>
@@ -85,7 +88,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <th>can_manage_bills:</th>
+                    <th scope="row">can_manage_bills:</th>
                     <td>
                         {% if debug_info.can_manage_bills %}
                             <span class="badge bg-success">✓ True</span>
@@ -95,7 +98,7 @@
                     </td>
                 </tr>
                 <tr>
-                    <th>can_manage_users:</th>
+                    <th scope="row">can_manage_users:</th>
                     <td>
                         {% if debug_info.can_manage_users %}
                             <span class="badge bg-success">✓ True</span>
@@ -105,6 +108,7 @@
                     </td>
                 </tr>
             </table>
+            </div>
         {% else %}
             <div class="alert alert-danger">
                 <h6>❌ No Profile Found!</h6>
@@ -122,9 +126,10 @@
     </div>
     <div class="card-body">
         <p>These are the results from the permission checking functions:</p>
+        <div class="table-responsive">
         <table class="table table-sm">
             <tr>
-                <th>is_moderator():</th>
+                <th scope="row">is_moderator():</th>
                 <td>
                     {% if debug_info.permissions.is_moderator %}
                         <span class="badge bg-success">✓ True</span>
@@ -134,7 +139,7 @@
                 </td>
             </tr>
             <tr>
-                <th>can_manage_elections():</th>
+                <th scope="row">can_manage_elections():</th>
                 <td>
                     {% if debug_info.permissions.can_manage_elections %}
                         <span class="badge bg-success">✓ True</span>
@@ -144,7 +149,7 @@
                 </td>
             </tr>
             <tr>
-                <th>can_manage_cabinet():</th>
+                <th scope="row">can_manage_cabinet():</th>
                 <td>
                     {% if debug_info.permissions.can_manage_cabinet %}
                         <span class="badge bg-success">✓ True</span>
@@ -154,7 +159,7 @@
                 </td>
             </tr>
             <tr>
-                <th>can_manage_bills():</th>
+                <th scope="row">can_manage_bills():</th>
                 <td>
                     {% if debug_info.permissions.can_manage_bills %}
                         <span class="badge bg-success">✓ True</span>
@@ -164,7 +169,7 @@
                 </td>
             </tr>
             <tr>
-                <th>can_manage_users():</th>
+                <th scope="row">can_manage_users():</th>
                 <td>
                     {% if debug_info.permissions.can_manage_users %}
                         <span class="badge bg-success">✓ True</span>
@@ -174,6 +179,7 @@
                 </td>
             </tr>
         </table>
+        </div>
     </div>
 </div>
 

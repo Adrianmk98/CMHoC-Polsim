@@ -6,7 +6,8 @@ from django.template.response import TemplateResponse
 
 from .models import (
     CandidateResult, Election, ElectionRegionSeats, NationalPoll, PartyModifier,
-    RegionalListSeat, RegionalPoll, RidingElectionResult,
+    RegionalListSeat, RegionalPoll, RidingBoundary, RidingElectionResult,
+    RidingCandidacy, RidingNominationContest, RidingNominationCandidate,
 )
 from .services import project_riding_result
 from . import polling
@@ -140,7 +141,7 @@ class RidingElectionResultAdmin(admin.ModelAdmin):
     search_fields = ['riding__name', 'winner__user__username']
     autocomplete_fields = ['riding', 'winner', 'winning_party', 'previous_winner', 'previous_party']
     inlines = [CandidateResultInline]
-    actions = ['prefill_projected_results']
+    actions = ['prefill_projected_results', 'prefill_candidates_from_candidacies']
 
     fieldsets = (
         ('Basic Information', {
@@ -227,6 +228,30 @@ class RidingElectionResultAdmin(admin.ModelAdmin):
         })
     prefill_projected_results.short_description = "Pre-fill projected results from swing %"
 
+    def prefill_candidates_from_candidacies(self, request, queryset):
+        """Bulk-create CandidateResult rows (votes=0) from every APPROVED
+        RidingCandidacy for each selected riding result's riding/election."""
+        created, skipped = 0, 0
+        for riding_result in queryset:
+            candidacies = RidingCandidacy.objects.filter(
+                election=riding_result.election, riding=riding_result.riding, status='APPROVED'
+            ).select_related('party')
+            if not candidacies.exists():
+                skipped += 1
+                continue
+            for candidacy in candidacies:
+                _, was_created = CandidateResult.objects.get_or_create(
+                    riding_result=riding_result, candidate=candidacy.candidate,
+                    defaults={'party': candidacy.political_party, 'votes': 0},
+                )
+                if was_created:
+                    created += 1
+        if created:
+            self.message_user(request, f"Created {created} candidate result row(s) from approved candidacies.")
+        if skipped:
+            self.message_user(request, f"Skipped {skipped} riding result(s): no approved candidacies.", level='warning')
+    prefill_candidates_from_candidacies.short_description = "Pre-fill candidates from approved RidingCandidacy"
+
 
 @admin.register(CandidateResult)
 class CandidateResultAdmin(admin.ModelAdmin):
@@ -282,3 +307,60 @@ class RegionalListSeatAdmin(admin.ModelAdmin):
 
     def get_queryset(self, request):
         return super().get_queryset(request).select_related('election', 'party')
+
+
+@admin.register(RidingBoundary)
+class RidingBoundaryAdmin(admin.ModelAdmin):
+    """Inspect/edit boundary rows directly until the mod drawing tool exists."""
+    list_display = ['riding', 'effective_election', 'drawn_by', 'drawn_at']
+    list_filter = ['effective_election']
+    search_fields = ['riding__name']
+    autocomplete_fields = ['riding', 'effective_election']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('riding', 'effective_election', 'drawn_by')
+
+
+@admin.register(RidingCandidacy)
+class RidingCandidacyAdmin(admin.ModelAdmin):
+    list_display = ['candidate', 'riding', 'election', 'party', 'status', 'declared_at', 'flags_display']
+    list_filter = ['election', 'status', 'party']
+    search_fields = ['candidate__user__username', 'riding__name']
+    autocomplete_fields = ['candidate', 'riding', 'party', 'reviewed_by', 'nomination_contest']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('candidate__user', 'riding', 'election', 'party')
+
+    def flags_display(self, obj):
+        return ', '.join(obj.flags()) or '—'
+    flags_display.short_description = 'Flags'
+
+
+@admin.register(RidingNominationContest)
+class RidingNominationContestAdmin(admin.ModelAdmin):
+    list_display = ['party', 'riding', 'election', 'called_at', 'is_active', 'is_completed', 'winner', 'flags_display']
+    list_filter = ['election', 'party', 'is_active', 'is_completed']
+    search_fields = ['riding__name', 'party__name']
+    autocomplete_fields = ['party', 'riding', 'election', 'called_by', 'winner']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('party', 'riding', 'election', 'winner__user')
+
+    def flags_display(self, obj):
+        return ', '.join(obj.flags()) or '—'
+    flags_display.short_description = 'Flags'
+
+
+@admin.register(RidingNominationCandidate)
+class RidingNominationCandidateAdmin(admin.ModelAdmin):
+    list_display = ['user_profile', 'contest', 'nominated_at', 'withdrawn', 'flags_display']
+    list_filter = ['withdrawn']
+    search_fields = ['user_profile__user__username']
+    autocomplete_fields = ['contest', 'user_profile']
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).select_related('user_profile__user', 'contest__party', 'contest__riding')
+
+    def flags_display(self, obj):
+        return ', '.join(obj.flags()) or '—'
+    flags_display.short_description = 'Flags'

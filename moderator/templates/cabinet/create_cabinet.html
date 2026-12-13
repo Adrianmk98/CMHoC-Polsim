@@ -23,13 +23,13 @@
         <form method="post">
             {% csrf_token %}
             <div class="mb-3">
-                <label class="form-label">Cabinet Name <span class="text-danger">*</span></label>
-                <input type="text" name="name" class="form-control" placeholder="e.g. 33rd Canadian Ministry" required>
+                <label class="form-label" for="name">Cabinet Name <span class="text-danger">*</span></label>
+                <input type="text" id="name" name="name" class="form-control" placeholder="e.g. 33rd Canadian Ministry" required>
             </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Prime Minister</label>
-                    <select name="prime_minister" class="form-select">
+                    <label class="form-label" for="prime_minister">Prime Minister</label>
+                    <select name="prime_minister" id="prime_minister" class="form-select">
                         <option value="">-- None --</option>
                         {% for profile in all_profiles %}
                         <option value="{{ profile.id }}">{{ profile.user.username }}{% if profile.party %} ({{ profile.party.name }}){% endif %}</option>
@@ -37,8 +37,8 @@
                     </select>
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Government Party</label>
-                    <select name="government_party" class="form-select">
+                    <label class="form-label" for="government_party">Government Party</label>
+                    <select name="government_party" id="government_party" class="form-select">
                         <option value="">-- None --</option>
                         {% for party in parties %}
                         <option value="{{ party.id }}">{{ party.name }}</option>
@@ -48,8 +48,8 @@
             </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Start Date <span class="text-danger">*</span></label>
-                    <input type="date" name="start_date" class="form-control" required>
+                    <label class="form-label" for="start_date">Start Date <span class="text-danger">*</span></label>
+                    <input type="date" id="start_date" name="start_date" class="form-control" required>
                 </div>
                 <div class="col-md-6 mb-3 d-flex align-items-end">
                     <div class="form-check mb-2">
@@ -59,8 +59,8 @@
                 </div>
             </div>
             <div class="mb-3">
-                <label class="form-label">Description</label>
-                <textarea name="description" class="form-control" rows="3"></textarea>
+                <label class="form-label" for="description">Description</label>
+                <textarea id="description" name="description" class="form-control" rows="3"></textarea>
             </div>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-success">Create Cabinet</button>

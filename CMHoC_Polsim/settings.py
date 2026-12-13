@@ -33,6 +33,18 @@ NPC_LLM_BACKEND = config('NPC_LLM_BACKEND', default='ollama')  # 'ollama' (local
 # NPC's own per-character cooldown_minutes - caps worst-case LLM call frequency/cost
 NPCS_GLOBAL_COOLDOWN_SECONDS = config('NPCS_GLOBAL_COOLDOWN_SECONDS', default=60, cast=int)
 
+# Task queue for NPC LLM calls (replies, press comments, AI grading), so a slow
+# or failed Vertex/Ollama call can't tie up a gunicorn worker or vanish when one
+# restarts. SQLite-backed: no Redis to run, just a file on a shared volume (see
+# docker-compose.yml). Run the worker with `python manage.py run_huey`.
+# immediate=True (local dev, DEBUG) runs tasks inline with no worker needed.
+HUEY = {
+    'huey_class': 'huey.SqliteHuey',
+    'name': 'cmhoc_npcs',
+    'filename': config('HUEY_DB_PATH', default=str(BASE_DIR / 'huey_data' / 'huey.db')),
+    'immediate': config('HUEY_IMMEDIATE', default=DEBUG, cast=bool),
+}
+
 # Local Ollama-backed NPCs
 OLLAMA_BASE_URL = config('OLLAMA_BASE_URL', default='http://localhost:11434')
 OLLAMA_MODEL = config('OLLAMA_MODEL', default='llama3.1')
@@ -50,6 +62,10 @@ CSRF_TRUSTED_ORIGINS = config(
     'CSRF_TRUSTED_ORIGINS',
     default='https://*.trycloudflare.com,http://localhost:8000'
 ).split(',')
+
+# Only send session/CSRF cookies over HTTPS in production; local dev has no TLS.
+SESSION_COOKIE_SECURE = config('SESSION_COOKIE_SECURE', default=not DEBUG, cast=bool)
+CSRF_COOKIE_SECURE = config('CSRF_COOKIE_SECURE', default=not DEBUG, cast=bool)
 
 # Application definition
 
@@ -72,6 +88,7 @@ INSTALLED_APPS = [
     'chirps',
     'django.contrib.humanize',
     'storages',
+    'huey.contrib.djhuey',
 ]
 
 MIDDLEWARE = [
@@ -129,6 +146,17 @@ else:
             'PORT': config('DB_PORT', default='5432'),
         }
     }
+
+
+# Cache. Backed by the same Postgres/SQLite database as everything else - no
+# Redis to run. Shared across gunicorn workers (unlike per-process LocMemCache).
+# Requires `python manage.py createcachetable` once (see docker-entrypoint.sh).
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.db.DatabaseCache',
+        'LOCATION': 'django_cache',
+    }
+}
 
 
 # Password validation

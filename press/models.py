@@ -57,6 +57,11 @@ class PressRelease(models.Model):
         return self.title
     
     def save(self, *args, **kwargs):
+        # Strip anything but a safe tag whitelist, so a press release can't carry
+        # script/onerror/etc past the Quill editor into every visitor's browser.
+        from .sanitize import clean_press_html
+        self.content = clean_press_html(self.content)
+
         # Auto-generate slug from title
         if not self.slug:
             from django.utils.text import slugify
@@ -88,8 +93,8 @@ class PressRelease(models.Model):
     
     def increment_views(self):
         """Increment view count"""
+        PressRelease.objects.filter(pk=self.pk).update(view_count=models.F('view_count') + 1)
         self.view_count += 1
-        self.save(update_fields=['view_count'])
 
 
 class PressImage(models.Model):

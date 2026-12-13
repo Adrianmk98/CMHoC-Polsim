@@ -12,6 +12,7 @@ class RidingAdmin(admin.ModelAdmin):
     list_filter = ['provinces', 'is_active', 'lean']
     search_fields = ['name', 'provinces__code']
     autocomplete_fields = ['baseline_party']
+    filter_horizontal = ['predecessors']
     ordering = ['name']
 
     fieldsets = (
@@ -23,6 +24,11 @@ class RidingAdmin(admin.ModelAdmin):
         }),
         ('Election Baseline', {
             'fields': ('baseline_party', 'baseline_vote_share', 'lean'),
+            'classes': ('collapse',),
+        }),
+        ('Redistricting', {
+            'fields': ('predecessors',),
+            'description': "Former riding(s) this one overlaps/replaces, if it was created by redistricting.",
             'classes': ('collapse',),
         }),
     )

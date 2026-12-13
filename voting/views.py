@@ -5,6 +5,7 @@ from django.core.paginator import Paginator
 from django.utils import timezone
 from .models import Bill, Vote, Ballot, PlayerHistory, BillDebatePost
 from .forms import BillForm, VoteForm, BallotForm
+from moderator.audit import log_action, log_denied
 
 
 def _active_score_session():
@@ -84,12 +85,13 @@ def add_debate_post(request, bill_id):
     if request.method == 'POST':
         content = request.POST.get('content', '').strip()
         if content and bill.status not in ('ROYAL_ASSENT', 'FAILED', 'DRAFT'):
-            BillDebatePost.objects.create(
+            post = BillDebatePost.objects.create(
                 bill=bill,
                 reading_stage=bill.status,
                 author=request.user,
                 content=content,
             )
+            log_action(request.user, 'create', post, view_name='add_debate_post')
             messages.success(request, 'Your debate post was submitted.')
         elif not content:
             messages.error(request, 'Post cannot be empty.')
@@ -111,6 +113,7 @@ def cast_vote(request, vote_id):
 
     if not (is_sitting_member(request.user, vote_session.bill.chamber) or can_manage_bills(request.user)):
         chamber_label = 'Senators' if vote_session.bill.chamber == 'SENATE' else 'MPs'
+        log_denied(request.user, 'cast_vote', vote_session, view_name='cast_vote', reason=f'Not a sitting {chamber_label}')
         messages.error(request, f'Only sitting {chamber_label} can vote on this bill.')
         return redirect('voting:bill_detail', bill_id=vote_session.bill.id)
 
@@ -119,7 +122,8 @@ def cast_vote(request, vote_id):
         vote_session=vote_session,
         voter=request.user
     ).first()
-    
+    old_vote = existing.vote if existing else None
+
     if request.method == 'POST':
         form = BallotForm(request.POST, instance=existing)
         if form.is_valid():
@@ -127,11 +131,15 @@ def cast_vote(request, vote_id):
             ballot.vote_session = vote_session
             ballot.voter = request.user
             ballot.save()
-            
+            log_action(
+                request.user, 'create' if not existing else 'update', ballot,
+                view_name='cast_vote', changes={'vote': [old_vote, ballot.vote]},
+            )
+
             # Update player history
             history, created = PlayerHistory.objects.get_or_create(user=request.user)
             history.update_stats()
-            
+
             messages.success(request, f'Your vote ({ballot.vote}) has been recorded!')
             return redirect('voting:bill_detail', bill_id=vote_session.bill.id)
     else:
@@ -179,6 +187,7 @@ def create_bill(request):
             if bill.status != 'DRAFT' and not (can_manage_bills(request.user) or is_sitting_member(request.user, bill.chamber)):
                 bill.status = 'DRAFT'
             bill.save()
+            log_action(request.user, 'create', bill, view_name='create_bill')
 
             # Update player history
             history, created = PlayerHistory.objects.get_or_create(user=request.user)
@@ -211,6 +220,7 @@ def second_bill(request, bill_id):
     if bill.seconder_id == request.user.id:
         bill.seconder = None
         bill.save(update_fields=['seconder'])
+        log_action(request.user, 'update', bill, view_name='second_bill', changes={'seconder': [request.user.username, None]})
         messages.success(request, 'You withdrew your seconding of this bill.')
         return redirect('voting:bill_detail', bill_id=bill.id)
 
@@ -224,11 +234,13 @@ def second_bill(request, bill_id):
 
     if not is_sitting_member(request.user, bill.chamber):
         chamber_label = 'Senator' if bill.chamber == 'SENATE' else 'MP'
+        log_denied(request.user, 'second_bill', bill, view_name='second_bill', reason=f'Not a sitting {chamber_label}')
         messages.error(request, f'Only a sitting {chamber_label} can second this bill.')
         return redirect('voting:bill_detail', bill_id=bill.id)
 
     bill.seconder = request.user
     bill.save(update_fields=['seconder'])
+    log_action(request.user, 'update', bill, view_name='second_bill', changes={'seconder': [None, request.user.username]})
     messages.success(request, 'You are now seconding this bill.')
     return redirect('voting:bill_detail', bill_id=bill.id)
 
@@ -242,6 +254,7 @@ def edit_bill(request, bill_id):
 
     bill = get_object_or_404(Bill, pk=bill_id)
     if not (request.user == bill.sponsor or can_manage_bills(request.user)):
+        log_denied(request.user, 'edit_bill', bill, view_name='edit_bill', reason='Not sponsor or bill manager')
         messages.error(request, "You don't have permission to edit this bill.")
         return redirect('voting:bill_detail', bill_id=bill.id)
 
@@ -255,7 +268,10 @@ def edit_bill(request, bill_id):
                 bill.status = original_status
                 messages.error(request, 'Only a sitting member of this chamber can move a bill to a new stage.')
                 return render(request, 'edit_bill.html', {'form': form, 'bill': bill})
+            from moderator.audit import diff_fields
+            before = {'status': original_status}
             form.save()
+            log_action(request.user, 'update', bill, view_name='edit_bill', changes=diff_fields(bill, ['status'], before))
             messages.success(request, f'Bill {bill.bill_number} updated successfully!')
             return redirect('voting:bill_detail', bill_id=bill.id)
     else:
@@ -273,6 +289,7 @@ def create_vote(request, bill_id):
     bill = get_object_or_404(Bill, pk=bill_id)
 
     if not (can_manage_bills(request.user) or is_speaker(request.user)):
+        log_denied(request.user, 'create_vote', bill, view_name='create_vote', reason='Not Speaker or bill manager')
         messages.error(request, 'Only the Speaker or a bill moderator can open a vote session.')
         return redirect('voting:bill_detail', bill_id=bill.id)
 
@@ -287,7 +304,8 @@ def create_vote(request, bill_id):
             vote.bill = bill
             vote.created_by = request.user
             vote.save()
-            
+            log_action(request.user, 'create', vote, view_name='create_vote')
+
             messages.success(request, 'Vote session opened!')
             return redirect('voting:bill_detail', bill_id=bill.id)
     else:

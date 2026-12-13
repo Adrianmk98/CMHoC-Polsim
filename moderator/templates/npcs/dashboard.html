@@ -19,22 +19,23 @@
 </div>
 
 {% if npcs %}
+<div class="table-responsive">
 <table class="table table-sm align-middle">
     <thead>
         <tr>
-            <th>Username</th>
-            <th>Party</th>
-            <th>Active</th>
-            <th>Manually Edited</th>
-            <th>Reply Chance</th>
-            <th>Cooldown (min)</th>
-            <th></th>
+            <th scope="col">Username</th>
+            <th scope="col">Party</th>
+            <th scope="col">Active</th>
+            <th scope="col">Manually Edited</th>
+            <th scope="col">Reply Chance</th>
+            <th scope="col">Cooldown (min)</th>
+            <th scope="col"></th>
         </tr>
     </thead>
     <tbody>
         {% for npc in npcs %}
         <tr>
-            <td>{{ npc.user_profile.user.username }}</td>
+            <th scope="row">{{ npc.user_profile.user.username }}</th>
             <td>{% if npc.party %}{{ npc.party.name }}{% else %}<span class="text-muted">—</span>{% endif %}</td>
             <td>{% if npc.is_active %}✅{% else %}❌{% endif %}</td>
             <td>{% if npc.persona_manually_edited %}✅{% else %}❌{% endif %}</td>
@@ -47,6 +48,7 @@
         {% endfor %}
     </tbody>
 </table>
+</div>
 {% else %}
 <p class="text-muted">No NPCs found.</p>
 {% endif %}

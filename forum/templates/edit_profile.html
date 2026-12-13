@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-6">
+    <div class="col-12 col-lg-6">
         <div class="card">
             <div class="card-header bg-primary text-white">
                 <h3>Edit Profile Picture</h3>
@@ -22,7 +22,7 @@
                         {{ form.avatar }}
                         <small class="form-text text-muted">Will be cropped to a square</small>
                         {% if form.avatar.errors %}
-                            <div class="text-danger">{{ form.avatar.errors }}</div>
+                            <div class="text-danger" id="{{ form.avatar.id_for_label }}-error">{{ form.avatar.errors }}</div>
                         {% endif %}
                     </div>
 

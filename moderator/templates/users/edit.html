@@ -24,8 +24,8 @@
             {% csrf_token %}
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Party</label>
-                    <select name="party" class="form-select">
+                    <label class="form-label" for="party">Party</label>
+                    <select name="party" id="party" class="form-select">
                         <option value="">-- None --</option>
                         {% for party in parties %}
                         <option value="{{ party.id }}" {% if party.id == profile.party_id %}selected{% endif %}>{{ party.name }}</option>
@@ -33,8 +33,8 @@
                     </select>
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Riding</label>
-                    <select name="riding" class="form-select">
+                    <label class="form-label" for="riding">Riding</label>
+                    <select name="riding" id="riding" class="form-select">
                         <option value="">-- None --</option>
                         {% for riding in ridings %}
                         <option value="{{ riding.id }}" {% if riding.id == profile.riding_id %}selected{% endif %}>{{ riding.name }}</option>
@@ -43,12 +43,12 @@
                 </div>
             </div>
             <div class="mb-3">
-                <label class="form-label">Role</label>
-                <input type="text" name="role" class="form-control" value="{{ profile.role }}" placeholder="e.g. MP, Senator, Minister">
+                <label class="form-label" for="role">Role</label>
+                <input type="text" id="role" name="role" class="form-control" value="{{ profile.role }}" placeholder="e.g. MP, Senator, Minister">
             </div>
             <div class="mb-3">
-                <label class="form-label">Bio</label>
-                <textarea name="bio" class="form-control" rows="3">{{ profile.bio }}</textarea>
+                <label class="form-label" for="bio">Bio</label>
+                <textarea id="bio" name="bio" class="form-control" rows="3">{{ profile.bio }}</textarea>
             </div>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary">Save</button>

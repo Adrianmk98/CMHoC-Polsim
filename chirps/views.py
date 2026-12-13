@@ -6,6 +6,7 @@ from django.core.paginator import Paginator
 
 from .models import Chirp
 from .forms import ChirpForm
+from moderator.audit import log_action, log_denied
 
 
 def chirp_feed(request):
@@ -52,10 +53,12 @@ def chirp_delete(request, pk):
     """Delete your own chirp."""
     chirp = get_object_or_404(Chirp, pk=pk)
     if chirp.author != request.user and not request.user.is_staff:
+        log_denied(request.user, 'chirp_delete', chirp, view_name='chirp_delete', reason='Not author')
         messages.error(request, "You don't have permission to delete this chirp.")
         return redirect('chirps:feed')
 
     if request.method == 'POST':
+        log_action(request.user, 'delete', chirp, view_name='chirp_delete')
         chirp.delete()
         messages.success(request, 'Chirp deleted.')
     return redirect('chirps:feed')

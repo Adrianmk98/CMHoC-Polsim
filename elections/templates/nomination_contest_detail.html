@@ -1,0 +1,136 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ contest.party.abbreviation }} Nomination - {{ contest.riding.name }}{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12 col-lg-8">
+        <div class="card mb-4">
+            <div class="card-header bg-primary text-white">
+                <h3>{{ contest.party.name }} Nomination Contest</h3>
+                <p class="mb-0">{{ contest.riding.name }} - {{ contest.election.name }}</p>
+            </div>
+            <div class="card-body">
+                <p><strong>Called by:</strong> {{ contest.called_by.username }}</p>
+                {% if contest.opens_at %}<p><strong>Opens:</strong> {{ contest.opens_at|date:"F d, Y g:i A" }}</p>{% endif %}
+                {% if contest.closes_at %}<p><strong>Closes:</strong> {{ contest.closes_at|date:"F d, Y g:i A" }}</p>{% endif %}
+
+                {% for flag in contest.flags %}
+                    <div class="alert alert-warning">⚠ {{ flag }}</div>
+                {% endfor %}
+
+                {% if contest.is_completed %}
+                    <div class="alert alert-success">
+                        <h5>✓ Contest Completed</h5>
+                        <p class="mb-0"><strong>Winner:</strong>
+                            {% include 'includes/avatar.html' with avatar_user=contest.winner.user size=24 %}
+                            {{ contest.winner.user.username }}
+                        </p>
+                        <small class="text-muted">The party is not bound to actually run this winner (by-law s.46.5).</small>
+                    </div>
+                {% elif contest.is_open %}
+                    <div class="alert alert-warning">
+                        <strong>⚡ Voting is Open!</strong>
+                    </div>
+                {% else %}
+                    <div class="alert alert-secondary">
+                        Contest has not started yet, or has closed without being finalized.
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <h4>Candidates</h4>
+        {% for candidate in candidates %}
+        <div class="card mb-3">
+            <div class="card-body">
+                <div class="d-flex justify-content-between align-items-start">
+                    <div class="flex-grow-1">
+                        <h5>
+                            <a href="{% url 'user_profile' candidate.user_profile.user.id %}">
+                                {% include 'includes/avatar.html' with avatar_user=candidate.user_profile.user size=28 %}
+                                {{ candidate.user_profile.user.username }}
+                            </a>
+                        </h5>
+
+                        {% if candidate.platform %}
+                        <p><strong>Platform:</strong></p>
+                        <p>{{ candidate.platform|linebreaks }}</p>
+                        {% endif %}
+
+                        {% for flag in candidate.flags %}
+                            <span class="badge bg-warning text-dark">{{ flag }}</span>
+                        {% endfor %}
+
+                        <br><small class="text-muted">Nominated: {{ candidate.nominated_at|date:"M d, Y" }}</small>
+                    </div>
+
+                    <div class="text-end ms-3">
+                        {% if contest.is_completed %}
+                            <div class="badge bg-primary">
+                                {{ candidate.vote_count }} vote{{ candidate.vote_count|pluralize }}
+                            </div>
+                        {% endif %}
+
+                        {% if can_vote and contest.is_open %}
+                            <form method="post" action="{% url 'elections:vote_nomination' contest.pk candidate.pk %}" class="mt-2">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">
+                                    Vote for {{ candidate.user_profile.user.username }}
+                                </button>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+        </div>
+        {% empty %}
+        <div class="alert alert-info">
+            No candidates yet.
+        </div>
+        {% endfor %}
+    </div>
+
+    <div class="col-12 col-lg-4">
+        <div class="card mb-3">
+            <div class="card-header">
+                <h6 class="mb-0">Actions</h6>
+            </div>
+            <div class="card-body">
+                {% if user.is_authenticated %}
+                    {% if not contest.is_completed and not already_nominated %}
+                        <a href="{% url 'elections:nominate_for_riding' contest.pk %}" class="btn btn-primary w-100 mb-2">
+                            Nominate Yourself
+                        </a>
+                    {% endif %}
+                    {% if not can_vote and contest.is_open %}
+                        <div class="alert alert-info small">
+                            You have already voted or are not a member of this party.
+                        </div>
+                    {% endif %}
+                {% else %}
+                    <div class="alert alert-info small">Login to nominate or vote.</div>
+                {% endif %}
+
+                {% if not contest.is_completed %}
+                <form method="post" action="{% url 'elections:close_nomination_contest' contest.pk %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-outline-secondary w-100">Close Contest</button>
+                </form>
+                {% endif %}
+            </div>
+        </div>
+
+        <div class="card">
+            <div class="card-header">
+                <h6 class="mb-0">Contest Info</h6>
+            </div>
+            <div class="card-body">
+                <p><strong>Party:</strong> {{ contest.party.name }}</p>
+                <p><strong>Riding:</strong> {{ contest.riding.name }}</p>
+                <p class="mb-0"><strong>Candidates:</strong> {{ candidates|length }}</p>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

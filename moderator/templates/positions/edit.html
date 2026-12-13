@@ -24,16 +24,16 @@
             {% csrf_token %}
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Member</label>
-                    <select name="user_profile" class="form-select">
+                    <label class="form-label" for="user_profile">Member</label>
+                    <select name="user_profile" id="user_profile" class="form-select">
                         {% for profile in all_profiles %}
                         <option value="{{ profile.id }}" {% if profile.id == position.user_profile_id %}selected{% endif %}>{{ profile.user.username }}{% if profile.party %} ({{ profile.party.name }}){% endif %}</option>
                         {% endfor %}
                     </select>
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Position Type</label>
-                    <select name="position_type" class="form-select">
+                    <label class="form-label" for="position_type">Position Type</label>
+                    <select name="position_type" id="position_type" class="form-select">
                         {% for value, label in position_types %}
                         <option value="{{ value }}" {% if value == position.position_type %}selected{% endif %}>{{ label }}</option>
                         {% endfor %}
@@ -42,12 +42,12 @@
             </div>
             <div class="row">
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Position Title</label>
-                    <input type="text" name="position_title" class="form-control" value="{{ position.position_title }}">
+                    <label class="form-label" for="position_title">Position Title</label>
+                    <input type="text" id="position_title" name="position_title" class="form-control" value="{{ position.position_title }}">
                 </div>
                 <div class="col-md-6 mb-3">
-                    <label class="form-label">Riding (optional)</label>
-                    <select name="riding_obj" class="form-select">
+                    <label class="form-label" for="riding_obj">Riding (optional)</label>
+                    <select name="riding_obj" id="riding_obj" class="form-select">
                         <option value="">-- None --</option>
                         {% for riding in ridings %}
                         <option value="{{ riding.id }}" {% if riding.id == position.riding_obj_id %}selected{% endif %}>{{ riding.name }}</option>
@@ -57,17 +57,17 @@
             </div>
             <div class="row">
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">Start Date</label>
-                    <input type="date" name="start_date" class="form-control" value="{{ position.start_date|date:'Y-m-d' }}">
+                    <label class="form-label" for="start_date">Start Date</label>
+                    <input type="date" id="start_date" name="start_date" class="form-control" value="{{ position.start_date|date:'Y-m-d' }}">
                 </div>
                 <div class="col-md-4 mb-3">
-                    <label class="form-label">End Date</label>
-                    <input type="date" name="end_date" class="form-control" value="{{ position.end_date|date:'Y-m-d' }}">
+                    <label class="form-label" for="end_date">End Date</label>
+                    <input type="date" id="end_date" name="end_date" class="form-control" value="{{ position.end_date|date:'Y-m-d' }}">
                 </div>
             </div>
             <div class="mb-3">
-                <label class="form-label">Notes</label>
-                <textarea name="notes" class="form-control" rows="2">{{ position.notes }}</textarea>
+                <label class="form-label" for="notes">Notes</label>
+                <textarea id="notes" name="notes" class="form-control" rows="2">{{ position.notes }}</textarea>
             </div>
             <div class="d-flex gap-2">
                 <button type="submit" class="btn btn-primary">Save</button>

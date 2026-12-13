@@ -1,0 +1,144 @@
+{% extends 'mod_base.html' %}
+
+{% block title %}Riding Boundaries - Moderator{% endblock %}
+
+{% block mod_content %}
+<div class="row">
+    <div class="col-12">
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{% url 'moderator:dashboard' %}">Moderator</a></li>
+                <li class="breadcrumb-item active">Riding Boundaries</li>
+            </ol>
+        </nav>
+    </div>
+</div>
+
+<div class="card mb-3">
+    <div class="card-header bg-danger text-white">
+        <h3 class="mb-0">🗺️ Riding Boundaries</h3>
+    </div>
+    <div class="card-body">
+        <p class="text-muted">
+            Pick an election below to see which ridings already have a boundary drawn for it
+            (or inherited from an earlier election, if it wasn't redrawn) and which still need one.
+        </p>
+        <form method="get" class="row g-2 mb-3">
+            <div class="col-12 col-md-6">
+                <label for="map_election" class="visually-hidden">Select an election</label>
+                <select name="election" id="map_election" class="form-select" onchange="this.form.submit()">
+                    <option value="">-- Select an election --</option>
+                    {% for election in elections %}
+                    <option value="{{ election.id }}" {% if selected_election.id == election.id %}selected{% endif %}>
+                        {{ election.name }} ({{ election.election_date|date:"Y" }})
+                    </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div class="col-12 col-md-2">
+                <button type="submit" class="btn btn-primary w-100">Go</button>
+            </div>
+            {% if selected_election %}
+            <div class="col-12 col-md-4">
+                <a href="{% url 'elections:election_map' selected_election.id %}" class="btn btn-outline-secondary w-100" target="_blank">
+                    View public map 🡵
+                </a>
+            </div>
+            {% endif %}
+        </form>
+
+        <form method="post" action="{% url 'moderator:rescan_predecessors' %}" class="mb-3">
+            {% csrf_token %}
+            <input type="hidden" name="election" value="{{ selected_election.id|default:'' }}">
+            <button type="submit" class="btn btn-outline-dark btn-sm">
+                🔁 Rescan all shapes for overlapping predecessors
+            </button>
+            <small class="text-muted ms-2">
+                Finds any active riding whose shape overlaps a retired one and auto-links it, even if
+                its boundary was drawn before this check existed.
+            </small>
+        </form>
+
+        <div class="card mb-3 bg-light">
+            <div class="card-body">
+                <h6>➕ Add a riding</h6>
+                <p class="text-muted small mb-2">
+                    Not in the list yet? Add it here, then draw its boundary below -
+                    no need to go through Django admin first.
+                </p>
+                <form method="post" class="row g-2">
+                    {% csrf_token %}
+                    <input type="hidden" name="election" value="{{ selected_election.id|default:'' }}">
+                    <div class="col-12 col-md-4">
+                        <label for="new_riding_name" class="visually-hidden">Riding name</label>
+                        <input type="text" id="new_riding_name" name="name" class="form-control" placeholder="Riding name" required>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label for="new_riding_province" class="visually-hidden">Province</label>
+                        <select name="province" id="new_riding_province" class="form-select">
+                            <option value="">-- Province (optional) --</option>
+                            {% for code, label in province_choices %}
+                            <option value="{{ code }}">{{ label }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-3">
+                        <label for="new_riding_predecessor" class="visually-hidden">Replaces riding</label>
+                        <select name="predecessor" id="new_riding_predecessor" class="form-select">
+                            <option value="">-- Replaces riding (optional) --</option>
+                            {% for r in all_ridings %}
+                            <option value="{{ r.id }}">{{ r.name }}</option>
+                            {% endfor %}
+                        </select>
+                    </div>
+                    <div class="col-12 col-md-2">
+                        <button type="submit" class="btn btn-success w-100">Add Riding</button>
+                    </div>
+                </form>
+                <p class="text-muted small mt-2 mb-0">
+                    "Replaces" marks this as a redistricted successor of an old riding - both ridings'
+                    detail pages will then link to each other and show their shapes overlaid, if drawn.
+                </p>
+            </div>
+        </div>
+
+        {% if selected_election %}
+        <p><strong>{{ mapped_count }}</strong> of <strong>{{ riding_rows|length }}</strong> ridings have a boundary as of {{ selected_election.name }}.</p>
+        <div class="table-responsive">
+        <table class="table table-sm table-hover">
+            <thead>
+                <tr>
+                    <th scope="col">Riding</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"></th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for row in riding_rows %}
+                <tr>
+                    <th scope="row">{{ row.riding.name }}</th>
+                    <td>
+                        {% if not row.boundary %}
+                            <span class="badge bg-secondary">No boundary</span>
+                        {% elif row.drawn_this_election %}
+                            <span class="badge bg-success">Drawn for this election</span>
+                        {% else %}
+                            <span class="badge bg-info text-dark">Inherited from {{ row.boundary.effective_election.name }}</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <a href="{% url 'moderator:draw_riding_boundary' selected_election.id row.riding.id %}" class="btn btn-sm btn-outline-primary">
+                            {% if row.boundary %}Redraw{% else %}Draw{% endif %}
+                        </a>
+                    </td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<a href="{% url 'moderator:dashboard' %}" class="btn btn-secondary">Back to Dashboard</a>
+{% endblock %}

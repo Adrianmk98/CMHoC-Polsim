@@ -13,6 +13,7 @@ from .forms import (
     PartyForm, LeadershipElectionForm, ConfidenceVoteForm,
     LeadershipCandidateForm, JoinRequestForm
 )
+from moderator.audit import log_action, log_denied, diff_fields
 
 
 def party_list(request):
@@ -132,6 +133,7 @@ def create_party(request):
                 platform="Founding member"
             )
             
+            log_action(request.user, 'create', party, view_name='create_party')
             messages.success(request, f'Party "{party.name}" created! A founding leadership election has been started.')
             return redirect('parties:detail', pk=party.pk)
     else:
@@ -150,13 +152,16 @@ def edit_party(request, pk):
 
     party = get_object_or_404(Party, pk=pk)
     if not (party.can_user_manage(request.user) or can_manage_parties(request.user)):
+        log_denied(request.user, 'edit_party', party, view_name='edit_party', reason='Not party leadership')
         messages.error(request, "You don't have permission to edit this party.")
         return redirect('parties:detail', pk=party.pk)
 
     if request.method == 'POST':
+        before = {'name': party.name, 'ideology': party.ideology, 'platform': party.platform}
         form = PartyForm(request.POST, request.FILES, instance=party)
         if form.is_valid():
             form.save()
+            log_action(request.user, 'update', party, view_name='edit_party', changes=diff_fields(party, list(before.keys()), before))
             messages.success(request, f'Party "{party.name}" updated successfully!')
             return redirect('parties:detail', pk=party.pk)
     else:
@@ -207,6 +212,7 @@ def join_party(request, pk):
             join_request.requested_at = timezone.now()
             join_request.save()
 
+            log_action(request.user, 'create', join_request, view_name='join_party')
             messages.success(request, f'Join request sent to {party.name}. You will be notified when reviewed.')
             return redirect('parties:detail', pk=pk)
     else:
@@ -233,6 +239,7 @@ def leave_party(request, pk):
             return redirect('parties:detail', pk=pk)
         
         membership.leave_party()
+        log_action(request.user, 'update', membership, view_name='leave_party', changes={'is_active': [True, False]})
         messages.success(request, f'You have left {party.name}.')
         return redirect('parties:party_list')
     
@@ -269,15 +276,18 @@ def approve_join_request(request, pk):
     join_request = get_object_or_404(JoinRequest, pk=pk)
     
     if not join_request.party.can_user_manage(request.user):
+        log_denied(request.user, 'approve_join_request', join_request, view_name='approve_join_request', reason='Not party leadership')
         messages.error(request, 'Only party leadership can approve requests.')
         return redirect('parties:detail', pk=join_request.party.pk)
-    
-    try:
-        join_request.approve(request.user)
-        messages.success(request, f'{join_request.user.username} has been added to the party.')
-    except ValueError as e:
-        messages.error(request, str(e))
-    
+
+    if request.method == 'POST':
+        try:
+            join_request.approve(request.user)
+            log_action(request.user, 'approve', join_request, view_name='approve_join_request')
+            messages.success(request, f'{join_request.user.username} has been added to the party.')
+        except ValueError as e:
+            messages.error(request, str(e))
+
     return redirect('parties:manage_requests', pk=join_request.party.pk)
 
 
@@ -287,12 +297,15 @@ def reject_join_request(request, pk):
     join_request = get_object_or_404(JoinRequest, pk=pk)
     
     if not join_request.party.can_user_manage(request.user):
+        log_denied(request.user, 'reject_join_request', join_request, view_name='reject_join_request', reason='Not party leadership')
         messages.error(request, 'Only party leadership can reject requests.')
         return redirect('parties:detail', pk=join_request.party.pk)
-    
-    join_request.reject(request.user)
-    messages.success(request, f'{join_request.user.username}\'s request has been rejected.')
-    
+
+    if request.method == 'POST':
+        join_request.reject(request.user)
+        log_action(request.user, 'reject', join_request, view_name='reject_join_request')
+        messages.success(request, f'{join_request.user.username}\'s request has been rejected.')
+
     return redirect('parties:manage_requests', pk=join_request.party.pk)
 
 
@@ -345,7 +358,8 @@ def nominate_for_leadership(request, election_id):
             candidate.election = election
             candidate.user = request.user
             candidate.save()
-            
+            log_action(request.user, 'create', candidate, view_name='nominate_for_leadership')
+
             messages.success(request, 'You have been nominated for party leadership!')
             return redirect('parties:election_detail', pk=election_id)
     else:
@@ -363,19 +377,22 @@ def vote_in_election(request, election_id, candidate_id):
     """Cast vote in leadership election"""
     election = get_object_or_404(LeadershipElection, pk=election_id)
     candidate = get_object_or_404(LeadershipCandidate, pk=candidate_id, election=election)
-    
+
     if not election.can_vote(request.user):
         messages.error(request, 'You cannot vote in this election.')
         return redirect('parties:election_detail', pk=election_id)
-    
-    # Cast vote
-    LeadershipVote.objects.create(
-        election=election,
-        candidate=candidate,
-        voter=request.user
-    )
-    
-    messages.success(request, f'Vote cast for {candidate.user.username}!')
+
+    if request.method == 'POST':
+        # Cast vote
+        vote = LeadershipVote.objects.create(
+            election=election,
+            candidate=candidate,
+            voter=request.user
+        )
+        log_action(request.user, 'create', vote, view_name='vote_in_election')
+
+        messages.success(request, f'Vote cast for {candidate.user.username}!')
+
     return redirect('parties:election_detail', pk=election_id)
 
 
@@ -383,8 +400,9 @@ def vote_in_election(request, election_id, candidate_id):
 def close_election(request, pk):
     """Close and calculate election results (admin/leader only)"""
     election = get_object_or_404(LeadershipElection, pk=pk)
-    
+
     if not (request.user.is_staff or election.party.can_user_manage(request.user)):
+        log_denied(request.user, 'close_election', election, view_name='close_election', reason='Not party leadership')
         messages.error(request, 'Only party leadership can close elections.')
         return redirect('parties:election_detail', pk=pk)
 
@@ -393,6 +411,7 @@ def close_election(request, pk):
         return redirect('parties:election_detail', pk=pk)
 
     election.calculate_results()
+    log_action(request.user, 'end', election, view_name='close_election', changes={'winner': [None, election.winner.username]})
     messages.success(request, f'Election closed. {election.winner.username} is the new party leader!')
     
     return redirect('parties:detail', pk=election.party.pk)
@@ -431,7 +450,8 @@ def initiate_confidence_vote(request, pk):
             confidence_vote.initiated_by = request.user
             confidence_vote.closes_at = timezone.now() + timedelta(days=3)
             confidence_vote.save()
-            
+            log_action(request.user, 'create', confidence_vote, view_name='initiate_confidence_vote')
+
             messages.success(request, 'Vote of no confidence has been initiated.')
             return redirect('parties:confidence_vote_detail', pk=confidence_vote.pk)
     else:
@@ -472,15 +492,18 @@ def cast_confidence_vote(request, pk, vote):
     if vote not in ['CONFIDENCE', 'NO_CONFIDENCE']:
         messages.error(request, 'Invalid vote.')
         return redirect('parties:confidence_vote_detail', pk=pk)
-    
-    # Cast vote
-    ConfidenceBallot.objects.create(
-        confidence_vote=confidence_vote,
-        voter=request.user,
-        vote=vote
-    )
-    
-    messages.success(request, 'Your vote has been recorded!')
+
+    if request.method == 'POST':
+        # Cast vote
+        ballot = ConfidenceBallot.objects.create(
+            confidence_vote=confidence_vote,
+            voter=request.user,
+            vote=vote
+        )
+        log_action(request.user, 'create', ballot, view_name='cast_confidence_vote')
+
+        messages.success(request, 'Your vote has been recorded!')
+
     return redirect('parties:confidence_vote_detail', pk=pk)
 
 
@@ -490,6 +513,7 @@ def close_confidence_vote(request, pk):
     confidence_vote = get_object_or_404(ConfidenceVote, pk=pk)
     
     if not (request.user.is_staff or confidence_vote.party.can_user_manage(request.user)):
+        log_denied(request.user, 'close_confidence_vote', confidence_vote, view_name='close_confidence_vote', reason='Not party leadership')
         messages.error(request, 'Only party leadership can close confidence votes.')
         return redirect('parties:confidence_vote_detail', pk=pk)
 
@@ -502,7 +526,8 @@ def close_confidence_vote(request, pk):
             return redirect('parties:confidence_vote_detail', pk=pk)
 
     confidence_vote.calculate_results()
-    
+    log_action(request.user, 'end', confidence_vote, view_name='close_confidence_vote', changes={'result': [None, confidence_vote.result]})
+
     if confidence_vote.result == 'PASSED':
         messages.warning(request, f'No confidence vote passed. Leadership election has been triggered.')
     else:

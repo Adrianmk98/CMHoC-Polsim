@@ -16,7 +16,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <!-- Cabinet Header -->
         <div class="card mb-3">
             <div class="card-header {% if cabinet.is_current %}bg-danger{% else %}bg-secondary{% endif %} text-white">
@@ -29,7 +29,7 @@
             </div>
             <div class="card-body">
                 <div class="row mb-3">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <h5>Prime Minister</h5>
                         <a href="{% url 'user_profile' cabinet.prime_minister.id %}">
                             {% include 'includes/avatar.html' with avatar_user=cabinet.prime_minister size=24 %}
@@ -42,7 +42,7 @@
                             </span>
                         {% endif %}
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <h5>Government Party</h5>
                         {% if cabinet.government_party %}
                             <span class="party-badge" style="background-color: {{ cabinet.government_party.color }}; font-size: 1.1em;">
@@ -61,10 +61,10 @@
 
                 <hr>
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <p><strong>Formed:</strong> {{ cabinet.start_date|date:"F d, Y" }}</p>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <p><strong>Duration:</strong> {{ cabinet.duration }}</p>
                     </div>
                 </div>
@@ -85,7 +85,7 @@
                     {% for position in positions %}
                     <div class="list-group-item">
                         <div class="row">
-                            <div class="col-md-8">
+                            <div class="col-12 col-md-8">
                                 <h6 class="mb-1">{{ position.title }}</h6>
                                 <a href="{% url 'user_profile' position.user_profile.user.id %}">
                                     {% include 'includes/avatar.html' with avatar_user=position.user_profile.user size=24 %}
@@ -103,7 +103,7 @@
                                     <br><small class="text-muted">{{ position.notes }}</small>
                                 {% endif %}
                             </div>
-                            <div class="col-md-4 text-end">
+                            <div class="col-12 col-md-4 text-end">
                                 <small class="text-muted">
                                     {{ position.start_date|date:"M d, Y" }} - 
                                     {% if position.end_date %}
@@ -129,7 +129,7 @@
     </div>
 
     <!-- Sidebar -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Quick Facts</h6>

@@ -40,21 +40,22 @@
     <div class="card-body p-0">
         {% with positions=cabinet.positions.all %}
         {% if positions %}
+        <div class="table-responsive">
         <table class="table table-sm mb-0">
             <thead class="table-light">
                 <tr>
-                    <th>Position</th>
-                    <th>Member</th>
-                    <th>Portfolio</th>
-                    <th>Start</th>
-                    <th>Status</th>
-                    <th></th>
+                    <th scope="col">Position</th>
+                    <th scope="col">Member</th>
+                    <th scope="col">Portfolio</th>
+                    <th scope="col">Start</th>
+                    <th scope="col">Status</th>
+                    <th scope="col"></th>
                 </tr>
             </thead>
             <tbody>
                 {% for pos in positions %}
                 <tr {% if pos.end_date %}class="text-muted"{% endif %}>
-                    <td><small>{{ pos.get_position_type_display }}</small></td>
+                    <th scope="row"><small>{{ pos.get_position_type_display }}</small></th>
                     <td><small>{% include 'includes/avatar.html' with avatar_user=pos.user_profile.user size=16 %} {{ pos.user_profile.user.username }}</small></td>
                     <td><small>{{ pos.portfolio }}</small></td>
                     <td><small>{{ pos.start_date|date:"M d, Y" }}</small></td>
@@ -75,6 +76,7 @@
                 {% endfor %}
             </tbody>
         </table>
+        </div>
         {% else %}
         <p class="text-muted px-3 py-2 mb-0">No positions yet. <a href="{% url 'moderator:mod_add_position' cabinet.id %}">Add one.</a></p>
         {% endif %}

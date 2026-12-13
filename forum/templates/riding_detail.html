@@ -2,6 +2,15 @@
 {% load humanize %}
 {% block title %}{{ riding.name }} - CMHoC{% endblock %}
 
+{% block extra_css %}
+{% if has_any_shape %}
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+<style>
+    #riding-shape-map { height: 50vh; min-height: 320px; border-radius: 0.375rem; }
+</style>
+{% endif %}
+{% endblock %}
+
 {% block content %}
 <div class="row">
     <div class="col-12">
@@ -16,7 +25,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <!-- Riding Header -->
         <div class="card mb-3">
             <div class="card-header bg-primary text-white">
@@ -25,7 +34,7 @@
             </div>
             <div class="card-body">
                 <div class="row">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         {% if riding.population %}
                             <p><strong>Population:</strong> {{ riding.population|intcomma }}</p>
                         {% endif %}
@@ -38,7 +47,7 @@
                             {% endif %}
                         </p>
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <h5>Current Representative</h5>
                         {% if current_mp %}
                             <div class="card">
@@ -74,6 +83,60 @@
                 {% endif %}
             </div>
         </div>
+
+        <!-- Shape -->
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">🗺️ Shape</h5>
+            </div>
+            <div class="card-body">
+                {% if has_any_shape %}
+                    <div id="riding-shape-map"></div>
+                    {% if predecessor_rows %}
+                    <p class="text-muted small mt-2 mb-0">
+                        Solid = {{ riding.name }} &bull; Dashed = predecessor riding(s) it overlaps, shown for comparison.
+                    </p>
+                    {% endif %}
+                {% else %}
+                    <p class="text-muted mb-0">
+                        No boundary has been drawn for this riding yet.
+                        {% if user.is_staff or user.profile.is_moderator %}
+                        A moderator can draw one from the <a href="{% url 'moderator:map_dashboard' %}">boundary tool</a>.
+                        {% endif %}
+                    </p>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Redistricting history -->
+        {% if predecessor_rows or successors %}
+        <div class="card mb-3">
+            <div class="card-header">
+                <h5 class="mb-0">🔁 Redistricting</h5>
+            </div>
+            <div class="card-body">
+                {% if predecessor_rows %}
+                <p class="mb-2"><strong>Formerly / overlaps:</strong></p>
+                <ul>
+                    {% for row in predecessor_rows %}
+                    <li>
+                        <a href="{% url 'riding_detail' row.riding.id %}">{{ row.riding.name }}</a>
+                        {% if not row.boundary %}<span class="text-muted small">(no shape drawn)</span>{% endif %}
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+                {% if successors %}
+                <p class="mb-2"><strong>Succeeded by:</strong></p>
+                <ul class="mb-0">
+                    {% for successor in successors %}
+                    <li><a href="{% url 'riding_detail' successor.id %}">{{ successor.name }}</a></li>
+                    {% endfor %}
+                </ul>
+                {% endif %}
+            </div>
+        </div>
+        {% endif %}
 
         <!-- Representation History -->
         {% if past_mps %}
@@ -135,7 +198,7 @@
     </div>
 
     <!-- Sidebar -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Quick Facts</h6>
@@ -179,4 +242,46 @@
     font-size: 0.9em;
 }
 </style>
+{% endblock %}
+
+{% block extra_js %}
+{% if has_any_shape %}
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script>
+    const ridingMapData = {{ map_data_json|safe }};
+
+    const map = L.map('riding-shape-map').setView([56.1304, -106.3468], 4);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Tiles &copy; Esri &mdash; Esri, DeLorme, NAVTEQ',
+        maxZoom: 16,
+    }).addTo(map);
+
+    const allBounds = [];
+
+    if (ridingMapData.current.geometry) {
+        const layer = L.geoJSON(ridingMapData.current.geometry, {
+            style: { color: '#dc3545', weight: 2, fillColor: '#dc3545', fillOpacity: 0.25 },
+        }).addTo(map);
+        layer.bindTooltip(ridingMapData.current.name);
+        allBounds.push(layer.getBounds());
+    }
+
+    ridingMapData.predecessors.forEach((pred, i) => {
+        if (!pred.geometry) return;
+        const layer = L.geoJSON(pred.geometry, {
+            style: { color: '#6c757d', weight: 2, dashArray: '6 6', fillOpacity: 0.05 },
+        }).addTo(map);
+        layer.bindTooltip(pred.name + ' (predecessor)');
+        allBounds.push(layer.getBounds());
+    });
+
+    if (allBounds.length > 0) {
+        let combined = allBounds[0];
+        allBounds.slice(1).forEach(b => { combined = combined.extend(b); });
+        if (combined.isValid()) {
+            map.fitBounds(combined, { padding: [20, 20] });
+        }
+    }
+</script>
+{% endif %}
 {% endblock %}

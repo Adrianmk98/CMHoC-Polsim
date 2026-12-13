@@ -20,7 +20,7 @@ class Party(models.Model):
     # Basic info
     name = models.CharField(max_length=100, unique=True)
     abbreviation = models.CharField(max_length=10, unique=True)
-    color = models.CharField(max_length=7, default='#808080', help_text='Hex color code (e.g., #FF0000)')
+    color = models.CharField(max_length=7, default='#595959', help_text='Hex color code (e.g., #FF0000)')
     logo = models.TextField(blank=True, help_text='Base64 encoded logo image')
     political_party = models.ForeignKey(
         'forum.PoliticalParty', on_delete=models.SET_NULL, null=True, blank=True,
@@ -57,7 +57,7 @@ class Party(models.Model):
     
     def update_member_count(self):
         """Update cached member count"""
-        self.member_count = self.members.count()
+        self.member_count = self.members.filter(is_active=True).count()
         self.save(update_fields=['member_count'])
     
     def get_members(self):

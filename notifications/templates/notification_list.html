@@ -28,17 +28,17 @@
 <div class="card mb-4">
     <div class="card-body">
         <form method="get" class="row g-3">
-            <div class="col-md-4">
-                <label class="form-label">Filter</label>
-                <select name="filter" class="form-select" onchange="this.form.submit()">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="filter_type">Filter</label>
+                <select name="filter" id="filter_type" class="form-select" onchange="this.form.submit()">
                     <option value="all" {% if filter_type == 'all' %}selected{% endif %}>All Notifications</option>
                     <option value="unread" {% if filter_type == 'unread' %}selected{% endif %}>Unread Only</option>
                     <option value="read" {% if filter_type == 'read' %}selected{% endif %}>Read Only</option>
                 </select>
             </div>
-            <div class="col-md-4">
-                <label class="form-label">Type</label>
-                <select name="type" class="form-select" onchange="this.form.submit()">
+            <div class="col-12 col-md-4">
+                <label class="form-label" for="notification_type_filter">Type</label>
+                <select name="type" id="notification_type_filter" class="form-select" onchange="this.form.submit()">
                     <option value="">All Types</option>
                     {% for value, label in notification_types %}
                     <option value="{{ value }}" {% if notification_type == value %}selected{% endif %}>
@@ -47,7 +47,7 @@
                     {% endfor %}
                 </select>
             </div>
-            <div class="col-md-4 d-flex align-items-end">
+            <div class="col-12 col-md-4 d-flex align-items-end">
                 <a href="{% url 'notifications:notification_list' %}" class="btn btn-secondary">Clear Filters</a>
             </div>
         </form>
@@ -80,13 +80,16 @@
 </a>
 {% endif %}
                 {% if not notification.is_read %}
-                <a href="{% url 'notifications:mark_as_read' notification.id %}" class="btn btn-sm btn-outline-success" title="Mark as Read">
-                    ✓
-                </a>
+                <form method="post" action="{% url 'notifications:mark_as_read' notification.id %}" class="d-inline">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-sm btn-outline-success" title="Mark as Read" aria-label="Mark as Read">
+                        ✓
+                    </button>
+                </form>
                 {% endif %}
                 <form method="post" action="{% url 'notifications:delete_notification' notification.id %}" class="d-inline">
                     {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete">
+                    <button type="submit" class="btn btn-sm btn-outline-danger" title="Delete" aria-label="Delete">
                         🗑️
                     </button>
                 </form>

@@ -18,7 +18,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card mb-3">
             <div class="card-header bg-primary text-white">
                 <h4>Add Candidates: {{ riding_result.riding.name }}</h4>
@@ -49,22 +49,22 @@
                 <table class="table table-hover mb-0">
                     <thead>
                         <tr>
-                            <th>Candidate</th>
-                            <th>Party</th>
-                            <th>Votes</th>
-                            <th>%</th>
-                            <th>Status</th>
+                            <th scope="col">Candidate</th>
+                            <th scope="col">Party</th>
+                            <th scope="col">Votes</th>
+                            <th scope="col">%</th>
+                            <th scope="col">Status</th>
                         </tr>
                     </thead>
                     <tbody>
                         {% for candidate in existing_candidates %}
                         <tr {% if candidate.is_winner %}class="table-success"{% endif %}>
-                            <td>
+                            <th scope="row">
                                 {% include 'includes/avatar.html' with avatar_user=candidate.candidate.user size=20 %} {{ candidate.candidate.user.username }}
                                 {% if candidate.is_incumbent %}
                                     <span class="badge bg-secondary">Incumbent</span>
                                 {% endif %}
-                            </td>
+                            </th>
                             <td>
                                 {% if candidate.party %}
                                     <span class="badge" style="background-color: {{ candidate.party.color }};">
@@ -105,7 +105,7 @@
                     {% csrf_token %}
                     
                     <div class="mb-3">
-                        <label class="form-label">Candidate *</label>
+                        <label class="form-label" for="candidate_select">Candidate *</label>
                         <select name="candidate_id" class="form-select" required id="candidate_select">
                             <option value="">Select Candidate...</option>
                             {% for candidate in all_candidates %}
@@ -118,7 +118,7 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Party *</label>
+                        <label class="form-label" for="party_select">Party *</label>
                         <select name="party_id" class="form-select" required id="party_select">
                             <option value="">Select Party...</option>
                             {% for party in parties %}
@@ -130,8 +130,8 @@
                     </div>
 
                     <div class="mb-3">
-                        <label class="form-label">Votes Received *</label>
-                        <input type="number" name="votes" class="form-control" required placeholder="0" min="0">
+                        <label class="form-label" for="votes">Votes Received *</label>
+                        <input type="number" id="votes" name="votes" class="form-control" required placeholder="0" min="0">
                     </div>
 
                     <div class="mb-3 form-check">
@@ -155,7 +155,7 @@
     </div>
 
     <!-- Sidebar -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Tips</h6>

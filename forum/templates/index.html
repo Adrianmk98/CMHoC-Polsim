@@ -65,7 +65,7 @@
 
 <div class="row">
     <!-- Main Content - Press Releases -->
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="d-flex justify-content-between align-items-center mb-3">
             <h3>📰 Latest Press Releases</h3>
             <a href="{% url 'press:list' %}" class="btn btn-sm btn-outline-primary">View All</a>
@@ -129,12 +129,12 @@
     </div>
 
     <!-- Sidebar - Upcoming & Quick Links -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <!-- Current Government -->
         {% if current_cabinet %}
         <div class="card mb-3">
             <div class="card-header bg-success text-white">
-                <h6 class="mb-0">🏛️ Current Government</h6>
+                <h3 class="mb-0 h6">🏛️ Current Government</h3>
             </div>
             <div class="card-body">
                 <p class="mb-2"><strong>{{ current_cabinet.name }}</strong></p>
@@ -165,13 +165,13 @@
         {% if active_votes %}
         <div class="card mb-3">
             <div class="card-header bg-warning text-dark">
-                <h6 class="mb-0">📜 Active Votes</h6>
+                <h3 class="mb-0 h6">📜 Active Votes</h3>
             </div>
             <div class="list-group list-group-flush">
                 {% for vote in active_votes %}
                 <a href="{% url 'voting:vote_detail' vote.id %}" class="list-group-item list-group-item-action">
                     <div class="d-flex w-100 justify-content-between">
-                        <h6 class="mb-1 small"><strong>{{ vote.bill.bill_number }}</strong></h6>
+                        <h4 class="mb-1 small"><strong>{{ vote.bill.bill_number }}</strong></h4>
                         <span class="badge bg-success">Voting</span>
                     </div>
                     <p class="mb-1 small">{{ vote.bill.title|truncatewords:10 }}</p>
@@ -189,12 +189,12 @@
         {% if upcoming_elections %}
         <div class="card mb-3">
             <div class="card-header bg-info text-white">
-                <h6 class="mb-0">📊 Upcoming Elections</h6>
+                <h3 class="mb-0 h6">📊 Upcoming Elections</h3>
             </div>
             <div class="list-group list-group-flush">
                 {% for election in upcoming_elections %}
                 <a href="{% url 'elections:election_detail' election.id %}" class="list-group-item list-group-item-action">
-                    <h6 class="mb-1 small">{{ election.name }}</h6>
+                    <h4 class="mb-1 small">{{ election.name }}</h4>
                     <small class="text-muted">{{ election.election_date|date:"F d, Y" }}</small>
                 </a>
                 {% endfor %}
@@ -209,7 +209,7 @@
         {% if party_elections %}
         <div class="card mb-3">
             <div class="card-header" style="background-color: #6f42c1; color: white;">
-                <h6 class="mb-0">🎭 Party Leadership Elections</h6>
+                <h3 class="mb-0 h6">🎭 Party Leadership Elections</h3>
             </div>
             <div class="list-group list-group-flush">
                 {% for election in party_elections %}
@@ -228,7 +228,7 @@
         <!-- Quick Links -->
         <div class="card">
             <div class="card-header">
-                <h6 class="mb-0">🔗 Quick Links</h6>
+                <h3 class="mb-0 h6">🔗 Quick Links</h3>
             </div>
             <div class="list-group list-group-flush">
                 <a href="{% url 'parties:party_list' %}" class="list-group-item list-group-item-action">

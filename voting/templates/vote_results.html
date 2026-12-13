@@ -16,7 +16,7 @@
 </div>
 
 <div class="row">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <!-- Vote Header -->
         <div class="card mb-3">
             <div class="card-header {% if vote_session.result == 'PASSED' %}bg-success{% elif vote_session.result == 'FAILED' %}bg-danger{% else %}bg-warning{% endif %} text-white">
@@ -27,16 +27,16 @@
                 <p>{{ vote_session.description }}</p>
                 
                 <div class="row mb-3">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <strong>Opened:</strong> {{ vote_session.opened_at|date:"F d, Y g:i A" }}
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <strong>Closed:</strong> {{ vote_session.closes_at|date:"F d, Y g:i A" }}
                     </div>
                 </div>
 
                 <div class="row mb-3">
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <strong>Status:</strong> 
                         {% if vote_session.is_open %}
                             <span class="badge bg-success">Open</span>
@@ -44,7 +44,7 @@
                             <span class="badge bg-secondary">Closed</span>
                         {% endif %}
                     </div>
-                    <div class="col-md-6">
+                    <div class="col-12 col-md-6">
                         <strong>Result:</strong>
                         {% if vote_session.result == 'PASSED' %}
                             <span class="badge bg-success">✓ PASSED</span>
@@ -182,7 +182,7 @@
     </div>
 
     <!-- Sidebar -->
-    <div class="col-lg-4">
+    <div class="col-12 col-lg-4">
         <div class="card mb-3">
             <div class="card-header">
                 <h6>Actions</h6>

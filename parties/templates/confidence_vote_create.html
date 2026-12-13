@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-8">
+    <div class="col-12 col-lg-8">
         <div class="card border-danger">
             <div class="card-header bg-danger text-white">
                 <h4>🚨 Initiate Vote of No Confidence</h4>
@@ -23,7 +23,7 @@
                     {% csrf_token %}
                     
                     <div class="mb-3">
-                        <label class="form-label">Reason for No Confidence Vote *</label>
+                        <label class="form-label" for="{{ form.reason.id_for_label }}">Reason for No Confidence Vote *</label>
                         {{ form.reason }}
                         <small class="form-text text-muted">
                             Clearly explain why you believe the leader should be removed. This will be visible to all party members.

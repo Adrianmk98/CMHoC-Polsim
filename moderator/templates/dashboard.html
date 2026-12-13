@@ -106,6 +106,46 @@
     </div>
     {% endif %}
 
+    {% if permissions.can_manage_scores %}
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-danger">
+            <div class="card-header bg-danger text-white">
+                <h5 class="mb-0">📈 Scores</h5>
+            </div>
+            <div class="card-body">
+                {% if active_session %}
+                <p><strong>Active Session:</strong> {{ active_session.name }}</p>
+                {% else %}
+                <p class="text-muted">No active parliament session.</p>
+                {% endif %}
+                <p><strong>Pending Review:</strong> {{ pending_score_entries }}</p>
+                <a href="{% url 'moderator:scores_dashboard' %}" class="btn btn-danger w-100 mb-2">
+                    Manage Scores
+                </a>
+                <a href="{% url 'moderator:grading_queue' %}" class="btn btn-outline-danger w-100">
+                    Grading Queue
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
+    {% if permissions.can_manage_elections %}
+    <div class="col-md-4 mb-3">
+        <div class="card h-100 border-primary">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">🗺️ Riding Boundaries</h5>
+            </div>
+            <div class="card-body">
+                <p><strong>Boundaries Drawn:</strong> {{ total_boundaries }}</p>
+                <a href="{% url 'moderator:map_dashboard' %}" class="btn btn-primary w-100">
+                    Draw / Manage Map
+                </a>
+            </div>
+        </div>
+    </div>
+    {% endif %}
+
     {% if permissions.can_manage_users %}
     <div class="col-md-4 mb-3">
         <div class="card h-100 border-secondary">
@@ -195,7 +235,7 @@
     </div>
     <div class="card-body">
         <div class="row">
-            <div class="col-md-6">
+            <div class="col-12 col-md-6">
                 <h6>Public Pages</h6>
                 <ul>
                     <li><a href="{% url 'index' %}">Home</a></li>
@@ -204,7 +244,7 @@
                     <li><a href="{% url 'voting:bill_list' %}">Bills & Votes</a></li>
                 </ul>
             </div>
-            <div class="col-md-6">
+            <div class="col-12 col-md-6">
                 <h6>Your Permissions</h6>
                 <ul>
                     <li>{% if permissions.can_manage_elections %}✅{% else %}❌{% endif %} Manage Elections</li>

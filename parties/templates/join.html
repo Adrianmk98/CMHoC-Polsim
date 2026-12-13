@@ -4,7 +4,7 @@
 
 {% block content %}
 <div class="row justify-content-center">
-    <div class="col-lg-6">
+    <div class="col-12 col-lg-6">
         <div class="card">
             <div class="card-header" style="background-color: {{ party.color }}; color: white;">
                 <h4>Join {{ party.name }}</h4>
@@ -17,7 +17,7 @@
                     {% csrf_token %}
                     
                     <div class="mb-3">
-                        <label class="form-label">Application Message (Optional)</label>
+                        <label class="form-label" for="{{ form.message.id_for_label }}">Application Message (Optional)</label>
                         {{ form.message }}
                         <small class="form-text text-muted">Tell the party leadership why you want to join</small>
                     </div>

@@ -11,8 +11,8 @@ from .permissions import (
     can_manage_elections, can_manage_cabinet, can_manage_bills, can_manage_scores,
     can_manage_parties, can_manage_users, get_moderator_permissions,
 )
-from .audit import log_action, diff_fields
-from elections.models import Election, RidingElectionResult, CandidateResult
+from .audit import log_action, diff_fields, log_denied
+from elections.models import Election, RidingElectionResult, CandidateResult, RidingBoundary
 from elections import polling
 from forum.models import Riding, UserProfile, PoliticalParty, Cabinet, CabinetPosition, PositionHistory
 from voting.models import Bill, Vote, Ballot
@@ -62,6 +62,16 @@ def moderator_dashboard(request):
         context['total_users'] = UserProfile.objects.count()
         context['current_positions'] = PositionHistory.objects.filter(end_date__isnull=True).count()
 
+    # Scores stats
+    if perms['can_manage_scores']:
+        from scores.models import ParliamentSession, ScoreEntry
+        context['active_session'] = ParliamentSession.objects.filter(is_active=True).first()
+        context['pending_score_entries'] = ScoreEntry.objects.filter(status='PENDING').count()
+
+    # Riding boundary / map stats (tied to election management)
+    if perms['can_manage_elections']:
+        context['total_boundaries'] = RidingBoundary.objects.count()
+
     return render(request, 'dashboard.html', context)
 
 
@@ -103,6 +113,7 @@ def debug_permissions(request):
 def election_dashboard(request):
     """Election-specific moderator dashboard"""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
     
@@ -121,6 +132,7 @@ def election_dashboard(request):
 def create_election(request):
     """Create new election"""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to create elections.")
         messages.error(request, "You don't have permission to create elections.")
         return redirect('moderator:dashboard')
     
@@ -171,6 +183,7 @@ def add_results(request, election_id):
     """Score-driven results wizard: declare candidates, run the polling pipeline stage by
     stage, then review/confirm the auto-declared winners."""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
 
@@ -227,6 +240,7 @@ def add_results(request, election_id):
 def run_compute_modifiers(request, election_id):
     """Pipeline stage 1: sum each party's active members' scores into a PartyModifier."""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
 
@@ -244,6 +258,7 @@ def run_compute_modifiers(request, election_id):
 def run_national_poll(request, election_id):
     """Pipeline stage 2: normalize modifiers into a national polling % with random fuzz."""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
 
@@ -268,6 +283,7 @@ def run_national_poll(request, election_id):
 def run_regional_poll(request, election_id):
     """Pipeline stage 3: spread the national poll across regions, with optional mod swings."""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
 
@@ -297,6 +313,7 @@ def run_regional_poll(request, election_id):
 def run_apply_to_ridings(request, election_id):
     """Pipeline stage 4: project each riding's vote totals and auto-declare winners."""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
 
@@ -318,6 +335,7 @@ def run_apply_to_ridings(request, election_id):
 def run_allocate_seats(request, election_id):
     """Pipeline stage 5 (optional): D'Hondt-allocate proportional regional list seats."""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
 
@@ -338,6 +356,7 @@ def run_allocate_seats(request, election_id):
 def bulk_add_results(request, election_id):
     """Bulk add multiple riding results at once (AJAX)"""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason='Permission denied (JSON endpoint)')
         return JsonResponse({'error': 'Permission denied'}, status=403)
     
     election = get_object_or_404(Election, pk=election_id)
@@ -354,6 +373,10 @@ def bulk_add_results(request, election_id):
                 riding = Riding.objects.get(pk=result_data['riding_id'])
                 winner = UserProfile.objects.get(pk=result_data['winner_id']) if result_data.get('winner_id') else None
 
+                existing = RidingElectionResult.objects.filter(election=election, riding=riding).first()
+                old_winner = str(existing.winner) if existing and existing.winner else None
+                old_votes = existing.total_votes_cast if existing else None
+
                 result, created = RidingElectionResult.objects.update_or_create(
                     election=election,
                     riding=riding,
@@ -366,10 +389,12 @@ def bulk_add_results(request, election_id):
                 if winner:
                     result.set_winner(winner)
 
+                new_winner = str(winner) if winner else None
+                new_votes = result_data.get('total_votes', 0)
                 log_action(
                     request.user, 'create' if created else 'update', result,
                     view_name='bulk_add_results',
-                    changes={'winner': str(winner) if winner else None, 'total_votes': result_data.get('total_votes', 0)},
+                    changes={'winner': [old_winner, new_winner], 'total_votes': [old_votes, new_votes]},
                 )
                 if created:
                     created_count += 1
@@ -392,6 +417,7 @@ def bulk_add_results(request, election_id):
 def add_candidates(request, result_id):
     """Add candidates to a riding result"""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
     
@@ -405,7 +431,11 @@ def add_candidates(request, result_id):
         
         candidate = UserProfile.objects.get(pk=candidate_id)
         party = PoliticalParty.objects.get(pk=party_id) if party_id else None
-        
+
+        existing = CandidateResult.objects.filter(riding_result=riding_result, candidate=candidate).first()
+        old_party = str(existing.party) if existing and existing.party else None
+        old_votes = existing.votes if existing else None
+
         candidate_result, created = CandidateResult.objects.update_or_create(
             riding_result=riding_result,
             candidate=candidate,
@@ -416,7 +446,7 @@ def add_candidates(request, result_id):
                 'is_winner': (candidate == riding_result.winner)
             }
         )
-        
+
         # Recalculate total votes
         total = riding_result.candidate_results.aggregate(Sum('votes'))['votes__sum'] or 0
         riding_result.total_votes_cast = total
@@ -425,7 +455,11 @@ def add_candidates(request, result_id):
         log_action(
             request.user, 'create' if created else 'update', candidate_result,
             view_name='add_candidates',
-            changes={'candidate': candidate.user.username, 'party': str(party) if party else None, 'votes': int(votes)},
+            changes={
+                'candidate': candidate.user.username,
+                'party': [old_party, str(party) if party else None],
+                'votes': [old_votes, int(votes)],
+            },
         )
         messages.success(request, f"Added {candidate.user.username} to results.")
         return redirect('moderator:add_candidates', result_id=result_id)
@@ -449,6 +483,7 @@ def add_candidates(request, result_id):
 def complete_election(request, election_id):
     """Mark election as completed"""
     if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, reason="You don't have permission to manage elections.")
         messages.error(request, "You don't have permission to manage elections.")
         return redirect('moderator:dashboard')
     
@@ -483,6 +518,7 @@ def complete_election(request, election_id):
 def cabinet_dashboard(request):
     """Cabinet-specific moderator dashboard"""
     if not can_manage_cabinet(request.user):
+        log_denied(request.user, 'can_manage_cabinet', request.user, reason="You don't have permission to manage cabinets.")
         messages.error(request, "You don't have permission to manage cabinets.")
         return redirect('moderator:dashboard')
 
@@ -504,6 +540,7 @@ def cabinet_dashboard(request):
 def mod_create_cabinet(request):
     """Create a new cabinet."""
     if not can_manage_cabinet(request.user):
+        log_denied(request.user, 'can_manage_cabinet', request.user, reason="You don't have permission to manage cabinets.")
         messages.error(request, "You don't have permission to manage cabinets.")
         return redirect('moderator:dashboard')
 
@@ -545,6 +582,7 @@ def mod_create_cabinet(request):
 def mod_edit_cabinet(request, cabinet_id):
     """Edit cabinet metadata."""
     if not can_manage_cabinet(request.user):
+        log_denied(request.user, 'can_manage_cabinet', request.user, reason="You don't have permission to manage cabinets.")
         messages.error(request, "You don't have permission to manage cabinets.")
         return redirect('moderator:dashboard')
 
@@ -587,6 +625,7 @@ def mod_edit_cabinet(request, cabinet_id):
 def mod_add_position(request, cabinet_id):
     """Add a position to any cabinet."""
     if not can_manage_cabinet(request.user):
+        log_denied(request.user, 'can_manage_cabinet', request.user, reason="You don't have permission to manage cabinets.")
         messages.error(request, "You don't have permission to manage cabinets.")
         return redirect('moderator:dashboard')
 
@@ -631,6 +670,7 @@ def mod_add_position(request, cabinet_id):
 def mod_edit_position(request, position_id):
     """Edit a cabinet position."""
     if not can_manage_cabinet(request.user):
+        log_denied(request.user, 'can_manage_cabinet', request.user, reason="You don't have permission to manage cabinets.")
         messages.error(request, "You don't have permission to manage cabinets.")
         return redirect('moderator:dashboard')
 
@@ -668,6 +708,7 @@ def mod_edit_position(request, position_id):
 def mod_remove_position(request, position_id):
     """End a cabinet position (set end_date)."""
     if not can_manage_cabinet(request.user):
+        log_denied(request.user, 'can_manage_cabinet', request.user, reason="You don't have permission to manage cabinets.")
         messages.error(request, "You don't have permission to manage cabinets.")
         return redirect('moderator:dashboard')
 
@@ -697,6 +738,7 @@ def mod_remove_position(request, position_id):
 def bill_dashboard(request):
     """Bill-specific moderator dashboard"""
     if not can_manage_bills(request.user):
+        log_denied(request.user, 'can_manage_bills', request.user, reason="You don't have permission to manage bills.")
         messages.error(request, "You don't have permission to manage bills.")
         return redirect('moderator:dashboard')
     
@@ -718,6 +760,7 @@ def bill_dashboard(request):
 def scores_dashboard(request):
     """Polling calculator — moderator-only scores dashboard."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason="You don't have permission to manage scores.")
         messages.error(request, "You don't have permission to manage scores.")
         return redirect('moderator:dashboard')
 
@@ -756,6 +799,7 @@ def scores_dashboard(request):
 def session_create(request):
     """Create a new parliament session."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason="You don't have permission to manage scores.")
         messages.error(request, "You don't have permission to manage scores.")
         return redirect('moderator:dashboard')
 
@@ -802,6 +846,7 @@ def session_create(request):
 def player_scores(request, user_id):
     """View/edit all score entries for a player in the active session."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason="You don't have permission to manage scores.")
         messages.error(request, "You don't have permission to manage scores.")
         return redirect('moderator:dashboard')
 
@@ -844,6 +889,7 @@ def player_scores(request, user_id):
 def update_lt(request, user_id):
     """Update a player's LT score and active persona flag."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason='Permission denied (JSON endpoint)')
         return JsonResponse({'error': 'Permission denied'}, status=403)
 
     from scores.models import ParliamentSession, PlayerLT
@@ -881,6 +927,7 @@ def update_lt(request, user_id):
 def add_score_entry(request, user_id):
     """Add a score entry for a player."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason='Permission denied (JSON endpoint)')
         return JsonResponse({'error': 'Permission denied'}, status=403)
 
     from scores.models import ParliamentSession, ScoreEntry
@@ -928,6 +975,7 @@ def add_score_entry(request, user_id):
 def delete_score_entry(request, entry_id):
     """Delete a score entry."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason="Permission denied.")
         messages.error(request, "Permission denied.")
         return redirect('moderator:dashboard')
 
@@ -949,6 +997,7 @@ def delete_score_entry(request, entry_id):
 def grading_queue(request):
     """Moderator view of content that still needs a score, plus AI suggestions awaiting review."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason="You don't have permission to manage scores.")
         messages.error(request, "You don't have permission to manage scores.")
         return redirect('moderator:dashboard')
 
@@ -1015,6 +1064,7 @@ def grading_queue(request):
 def ai_suggest_score(request):
     """Have the AI suggest a score for one ungraded content item, saved as a PENDING entry for review."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason='Permission denied (JSON endpoint)')
         return JsonResponse({'error': 'Permission denied'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=400)
@@ -1082,6 +1132,7 @@ def ai_suggest_score(request):
 def approve_score_entry(request, entry_id):
     """Approve a pending (usually AI-suggested) score entry, optionally overriding the score first."""
     if not can_manage_scores(request.user):
+        log_denied(request.user, 'can_manage_scores', request.user, reason='Permission denied (JSON endpoint)')
         return JsonResponse({'error': 'Permission denied'}, status=403)
     if request.method != 'POST':
         return JsonResponse({'error': 'POST required'}, status=400)
@@ -1112,6 +1163,7 @@ def approve_score_entry(request, entry_id):
 def party_dashboard(request):
     """Party-specific moderator dashboard: members, roles, join requests"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1148,6 +1200,7 @@ def party_dashboard(request):
 def mod_add_member(request, party_id):
     """Directly add a user to a party, bypassing the join-request flow"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1174,6 +1227,7 @@ def mod_add_member(request, party_id):
 def mod_remove_member(request, membership_id):
     """Remove a member from a party"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1198,6 +1252,7 @@ def mod_remove_member(request, membership_id):
 def mod_assign_role(request, party_id):
     """Assign (or reassign) a leadership/officer role within a party"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1234,6 +1289,7 @@ def mod_assign_role(request, party_id):
 def mod_remove_role(request, role_id):
     """Remove a leadership/officer role from a party member"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1258,6 +1314,7 @@ def mod_remove_role(request, role_id):
 def mod_approve_join_request(request, request_id):
     """Approve a pending party join request on behalf of the party leadership"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1278,6 +1335,7 @@ def mod_approve_join_request(request, request_id):
 def mod_reject_join_request(request, request_id):
     """Reject a pending party join request on behalf of the party leadership"""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage parties.")
         messages.error(request, "You don't have permission to manage parties.")
         return redirect('moderator:dashboard')
 
@@ -1299,6 +1357,7 @@ def mod_reject_join_request(request, request_id):
 def npc_dashboard(request):
     """List all NPCs for full admin editing."""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage NPCs.")
         messages.error(request, "You don't have permission to manage NPCs.")
         return redirect('moderator:dashboard')
 
@@ -1314,6 +1373,7 @@ def npc_dashboard(request):
 def mod_edit_npc(request, pk):
     """Full admin editing of any NPC's persona and behavior tuning."""
     if not can_manage_parties(request.user):
+        log_denied(request.user, 'can_manage_parties', request.user, reason="You don't have permission to manage NPCs.")
         messages.error(request, "You don't have permission to manage NPCs.")
         return redirect('moderator:dashboard')
 
@@ -1349,6 +1409,7 @@ def mod_edit_npc(request, pk):
 def position_dashboard(request):
     """List current and past PositionHistory records, filterable by type/user."""
     if not can_manage_users(request.user):
+        log_denied(request.user, 'can_manage_users', request.user, reason="You don't have permission to manage positions.")
         messages.error(request, "You don't have permission to manage positions.")
         return redirect('moderator:dashboard')
 
@@ -1378,6 +1439,7 @@ def mod_add_position_history(request):
     """Create a PositionHistory record: appoint a Speaker, Whip, House Leader, Critic,
     committee role, or fix a missing/incorrect MP/Senator/etc. record."""
     if not can_manage_users(request.user):
+        log_denied(request.user, 'can_manage_users', request.user, reason="You don't have permission to manage positions.")
         messages.error(request, "You don't have permission to manage positions.")
         return redirect('moderator:dashboard')
 
@@ -1418,6 +1480,7 @@ def mod_add_position_history(request):
 def mod_edit_position_history(request, position_id):
     """Edit any field of a PositionHistory record."""
     if not can_manage_users(request.user):
+        log_denied(request.user, 'can_manage_users', request.user, reason="You don't have permission to manage positions.")
         messages.error(request, "You don't have permission to manage positions.")
         return redirect('moderator:dashboard')
 
@@ -1458,6 +1521,7 @@ def mod_edit_position_history(request, position_id):
 def mod_end_position_history(request, position_id):
     """End a position (set end_date) without deleting the historical record."""
     if not can_manage_users(request.user):
+        log_denied(request.user, 'can_manage_users', request.user, reason="You don't have permission to manage positions.")
         messages.error(request, "You don't have permission to manage positions.")
         return redirect('moderator:dashboard')
 
@@ -1483,6 +1547,7 @@ def mod_end_position_history(request, position_id):
 def user_dashboard(request):
     """List users for mod editing of their profile (party, riding, role, bio)."""
     if not can_manage_users(request.user):
+        log_denied(request.user, 'can_manage_users', request.user, reason="You don't have permission to manage users.")
         messages.error(request, "You don't have permission to manage users.")
         return redirect('moderator:dashboard')
 
@@ -1504,6 +1569,7 @@ def mod_edit_user_profile(request, profile_id):
     """Edit a user's party, riding, role, and bio. Does NOT expose moderator
     permission flags - those stay staff-only, via Django admin."""
     if not can_manage_users(request.user):
+        log_denied(request.user, 'can_manage_users', request.user, reason="You don't have permission to manage users.")
         messages.error(request, "You don't have permission to manage users.")
         return redirect('moderator:dashboard')
 
@@ -1541,6 +1607,7 @@ def mod_edit_user_profile(request, profile_id):
 def mod_force_close_vote(request, vote_id):
     """Force-close a stuck active vote without waiting for closes_at."""
     if not can_manage_bills(request.user):
+        log_denied(request.user, 'can_manage_bills', request.user, reason="You don't have permission to manage bills.")
         messages.error(request, "You don't have permission to manage bills.")
         return redirect('moderator:dashboard')
 
@@ -1560,6 +1627,7 @@ def mod_force_close_vote(request, vote_id):
 def mod_delete_ballot(request, ballot_id):
     """Remove a single bad/duplicate ballot from a vote."""
     if not can_manage_bills(request.user):
+        log_denied(request.user, 'can_manage_bills', request.user, reason="You don't have permission to manage bills.")
         messages.error(request, "You don't have permission to manage bills.")
         return redirect('moderator:dashboard')
 
@@ -1579,6 +1647,186 @@ def mod_delete_ballot(request, ballot_id):
 
 
 # ============================================================================
+# ELECTORAL MAP (riding boundaries)
+# ============================================================================
+
+@login_required
+def map_dashboard(request):
+    """List elections; for the selected election, show which ridings have a
+    boundary drawn (inherited from an earlier election, or fresh) and which
+    are still missing one."""
+    if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, view_name='map_dashboard', reason="You don't have permission to manage riding boundaries.")
+        messages.error(request, "You don't have permission to manage riding boundaries.")
+        return redirect('moderator:dashboard')
+
+    if request.method == 'POST':
+        from django.urls import reverse
+        name = request.POST.get('name', '').strip()
+        province_code = request.POST.get('province', '').strip()
+        predecessor_id = request.POST.get('predecessor', '').strip()
+        redirect_election_id = request.POST.get('election', '')
+
+        if not name:
+            messages.error(request, 'Riding name is required.')
+        elif Riding.objects.filter(name=name).exists():
+            messages.error(request, f'A riding named "{name}" already exists.')
+        else:
+            riding = Riding.objects.create(name=name, is_active=True)
+            if province_code:
+                from forum.models import Province
+                province, _ = Province.objects.get_or_create(code=province_code)
+                riding.provinces.add(province)
+            predecessor = None
+            if predecessor_id:
+                predecessor = Riding.objects.filter(pk=predecessor_id).first()
+                if predecessor:
+                    riding.predecessors.add(predecessor)
+            log_action(
+                request.user, 'create', riding, view_name='map_dashboard',
+                changes={'predecessor': predecessor.name} if predecessor else None,
+            )
+            messages.success(request, f'Riding "{name}" created. Draw its boundary below.')
+
+        url = reverse('moderator:map_dashboard')
+        if redirect_election_id:
+            url += f'?election={redirect_election_id}'
+        return redirect(url)
+
+    elections = Election.objects.all().order_by('-election_date')
+    election_id = request.GET.get('election')
+    selected_election = None
+    riding_rows = []
+    mapped_count = 0
+
+    if election_id:
+        selected_election = get_object_or_404(Election, pk=election_id)
+        ridings = Riding.objects.filter(is_active=True).order_by('name')
+        for riding in ridings:
+            boundary = RidingBoundary.objects.as_of(riding, selected_election)
+            if boundary:
+                mapped_count += 1
+            riding_rows.append({
+                'riding': riding,
+                'boundary': boundary,
+                'drawn_this_election': boundary is not None and boundary.effective_election_id == selected_election.id,
+            })
+
+    from forum.models import Province
+    context = {
+        'elections': elections,
+        'selected_election': selected_election,
+        'riding_rows': riding_rows,
+        'mapped_count': mapped_count,
+        'province_choices': Province.PROVINCE_CHOICES,
+        'all_ridings': Riding.objects.order_by('name'),
+    }
+    return render(request, 'map/dashboard.html', context)
+
+
+@login_required
+def rescan_predecessors(request):
+    """Re-check every active riding's latest boundary against every inactive
+    riding's latest boundary, auto-linking any overlapping pairs not already
+    linked. Covers cases the draw-time check misses: a riding marked inactive
+    after its successor's shape was already drawn, or shapes drawn before
+    this auto-detection existed."""
+    if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, view_name='rescan_predecessors', reason="You don't have permission to manage riding boundaries.")
+        messages.error(request, "You don't have permission to manage riding boundaries.")
+        return redirect('moderator:dashboard')
+
+    from django.urls import reverse
+    from elections.geo import find_overlapping_predecessors
+
+    new_links = 0
+    for riding in Riding.objects.filter(is_active=True):
+        latest = RidingBoundary.objects.filter(riding=riding).order_by('-effective_election__election_date').first()
+        if not latest:
+            continue
+        for predecessor in find_overlapping_predecessors(riding, latest.boundary):
+            if not riding.predecessors.filter(pk=predecessor.pk).exists():
+                riding.predecessors.add(predecessor)
+                log_action(
+                    request.user, 'update', riding, view_name='rescan_predecessors',
+                    changes={'auto_linked_predecessor': predecessor.name},
+                )
+                new_links += 1
+
+    if new_links:
+        messages.success(request, f"Auto-linked {new_links} new predecessor relationship(s) from overlapping shapes.")
+    else:
+        messages.info(request, "No new overlapping predecessor relationships found.")
+
+    election_id = request.POST.get('election', '')
+    url = reverse('moderator:map_dashboard')
+    if election_id:
+        url += f'?election={election_id}'
+    return redirect(url)
+
+
+@login_required
+def draw_riding_boundary(request, election_id, riding_id):
+    """Draw/edit a riding's boundary as of this election, using Leaflet +
+    Leaflet.Draw - OpenStreetMap tiles, no API key or billing needed."""
+    if not can_manage_elections(request.user):
+        log_denied(request.user, 'can_manage_elections', request.user, view_name='draw_riding_boundary', reason="You don't have permission to draw riding boundaries.")
+        messages.error(request, "You don't have permission to draw riding boundaries.")
+        return redirect('moderator:dashboard')
+
+    election = get_object_or_404(Election, pk=election_id)
+    riding = get_object_or_404(Riding, pk=riding_id)
+    existing = RidingBoundary.objects.as_of(riding, election)
+
+    if request.method == 'POST':
+        import json
+        from django.urls import reverse
+        try:
+            geojson = json.loads(request.POST.get('boundary', ''))
+        except ValueError:
+            messages.error(request, 'Invalid boundary data - try drawing it again.')
+            return redirect('moderator:draw_riding_boundary', election_id=election.id, riding_id=riding.id)
+
+        boundary = RidingBoundary.objects.create(
+            riding=riding,
+            effective_election=election,
+            boundary=geojson,
+            drawn_by=request.user,
+        )
+        log_action(request.user, 'create', boundary, view_name='draw_riding_boundary')
+
+        # Auto-detect predecessors: any *inactive* riding whose last-drawn shape
+        # overlaps this one at all is geographically a predecessor, regardless
+        # of whether a mod picked one manually when creating this riding.
+        from elections.geo import find_overlapping_predecessors
+        overlapping = find_overlapping_predecessors(riding, geojson)
+        newly_linked = [r for r in overlapping if not riding.predecessors.filter(pk=r.pk).exists()]
+        for predecessor in newly_linked:
+            riding.predecessors.add(predecessor)
+            log_action(
+                request.user, 'update', riding, view_name='draw_riding_boundary',
+                changes={'auto_linked_predecessor': predecessor.name},
+            )
+
+        messages.success(request, f"Boundary saved for {riding.name} as of {election.name}.")
+        if newly_linked:
+            messages.info(
+                request,
+                "Auto-detected as a predecessor (shape overlaps a retired riding): "
+                + ", ".join(r.name for r in newly_linked),
+            )
+        return redirect(reverse('moderator:map_dashboard') + f'?election={election.id}')
+
+    import json
+    context = {
+        'election': election,
+        'riding': riding,
+        'existing_boundary_json': json.dumps(existing.boundary) if existing else 'null',
+    }
+    return render(request, 'map/draw.html', context)
+
+
+# ============================================================================
 # AUDIT LOG
 # ============================================================================
 
@@ -1586,6 +1834,7 @@ def mod_delete_ballot(request, ballot_id):
 def audit_log(request):
     """Read-only log of every change made through the moderator tools."""
     if not (request.user.is_staff or can_manage_users(request.user)):
+        log_denied(request.user, 'view_audit_log', request.user, view_name='audit_log')
         messages.error(request, "You don't have permission to view the audit log.")
         return redirect('moderator:dashboard')
 
@@ -1606,6 +1855,18 @@ def audit_log(request):
     if target_type:
         entries = entries.filter(target_type__icontains=target_type)
 
+    view_name = request.GET.get('view_name', '').strip()
+    if view_name:
+        entries = entries.filter(view_name__icontains=view_name)
+
+    date_from = request.GET.get('date_from', '').strip()
+    if date_from:
+        entries = entries.filter(timestamp__date__gte=date_from)
+
+    date_to = request.GET.get('date_to', '').strip()
+    if date_to:
+        entries = entries.filter(timestamp__date__lte=date_to)
+
     paginator = Paginator(entries, 50)
     page_obj = paginator.get_page(request.GET.get('page'))
 
@@ -1614,6 +1875,9 @@ def audit_log(request):
         'actor': actor,
         'action': action,
         'target_type': target_type,
+        'view_name': view_name,
+        'date_from': date_from,
+        'date_to': date_to,
         'action_choices': AuditLogModel.ACTION_CHOICES,
     }
     return render(request, 'audit/dashboard.html', context)
